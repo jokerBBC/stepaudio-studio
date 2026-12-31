@@ -1,0 +1,19 @@
+title = "StepAudio Studio secret scan"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Obvious fake credentials used only in tests and smoke scripts"
+regexTarget = "match"
+regexes = [
+  '''host-secret''',
+  '''webui-host-secret''',
+  '''voice-host-secret''',
+  '''music-host-secret''',
+  '''mcp-host-secret''',
+  '''asr-host-secret''',
+  '''smoke-host-key-not-a-real-credential''',
+  '''smoke-fake-host-key''',
+  '''visual-smoke-fake-key''',
+]

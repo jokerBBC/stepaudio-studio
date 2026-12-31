@@ -1,5 +1,8 @@
 # StepAudio Studio
 
+[![CI](https://github.com/jokerBBC/stepaudio-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/jokerBBC/stepaudio-studio/actions/workflows/ci.yml)
+[![Secret Scan](https://github.com/jokerBBC/stepaudio-studio/actions/workflows/secret-scan.yml/badge.svg)](https://github.com/jokerBBC/stepaudio-studio/actions/workflows/secret-scan.yml)
+
 StepAudio Studio 是一个可导入 Step Code 桌面端的独立插件。M3 提供：
 
 - 无头 MCP 工具：TTS、Gen、Music 提交/查询、ASR、音色设计/克隆、音色目录和工作台管理。
@@ -18,7 +21,7 @@ StepAudio Studio 是一个可导入 Step Code 桌面端的独立插件。M3 提�
 
 ## 构建与验证
 
-在插件源码目录执行：
+在仓库根目录执行：
 
 ```bash
 npm ci
@@ -31,15 +34,17 @@ npm run package
 npm run verify:package
 ```
 
-`npm run package` 会在插件源码目录的上一级生成 `stepaudio-studio-0.3.3.zip`。ZIP 只包含运行所需文件，不包含源码、测试、`node_modules`、`.env`、缓存、凭据或生成音频。
+`npm run package` 会在 `releases/` 目录生成 `stepaudio-studio-0.3.3.zip`。ZIP 只包含运行所需文件，不包含源码、测试、`node_modules`、`.env`、缓存、凭据或生成音频。
 
 打包脚本使用 Python 3 标准库；插件运行本身不需要 Python。
 `verify:package` 会把 ZIP 解压到干净临时目录，并在没有 `node_modules` 的发布产物上重新运行 MCP 与 WebUI 冒烟测试。
 
+GitHub Actions 会在 Ubuntu、macOS、Windows 上使用 Node.js 20 和 26 运行类型检查、测试、构建、MCP/WebUI 冒烟与干净包验证。Secret Scan 工作流使用 gitleaks 扫描完整 Git 历史，并拒绝跟踪依赖、构建产物、ZIP、`.env`、凭据文件和日志。
+
 ## 本地导入 Step Code
 
 1. 打开 Step Code 桌面端 →「插件」→「新建/导入插件」。
-2. 选择 `plugins/stepaudio-studio-0.3.3.zip`，确认来源和权限。
+2. 选择 `releases/stepaudio-studio-0.3.3.zip`，确认来源和权限。
 3. 重启 Step Code，使 MCP 服务重新加载。
 4. 在 `/mcp` 中确认 `stepaudio-studio` 已连接。
 5. 新建对话，选择 `stepaudio-studio` Skill。

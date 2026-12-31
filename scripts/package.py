@@ -11,7 +11,9 @@ if "--help" in sys.argv:
 
 root = Path(__file__).resolve().parents[1]
 version = json.loads((root / "package.json").read_text(encoding="utf-8"))["version"]
-output = root.parent / f"stepaudio-studio-{version}.zip"
+output_dir = root / "releases"
+output_dir.mkdir(parents=True, exist_ok=True)
+output = output_dir / f"stepaudio-studio-{version}.zip"
 
 required = [
     root / "step.plugin.json",

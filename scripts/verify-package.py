@@ -9,7 +9,7 @@ import subprocess
 
 root = Path(__file__).resolve().parents[1]
 version = json.loads((root / "package.json").read_text(encoding="utf-8"))["version"]
-archive_path = root.parent / f"stepaudio-studio-{version}.zip"
+archive_path = root / "releases" / f"stepaudio-studio-{version}.zip"
 if not archive_path.is_file():
     raise SystemExit(f"Package not found: {archive_path}")
 

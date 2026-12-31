@@ -5,6 +5,7 @@ node_modules/
 dist/
 web/dist/
 *.zip
+releases/*.zip
 *.tsbuildinfo
 
 # Environment and credentials
