@@ -130,12 +130,15 @@ describe("ASR SSE transcription", () => {
     responses.push({
       status: 200,
       contentType: "text/event-stream",
-      body: 'data: {"type":"error","error":{"type":"invalid_request_error","message":"secret detail"}}\n\n',
+      body: 'data: {"type":"error","request_id":"req-asr-123","error":{"type":"invalid_request_error","message":"secret detail"}}\n\n',
     });
     const studio = await createStudio();
     await expect(studio.transcribeFile({ file_path: audioPath })).rejects.toMatchObject({
       code: "UPSTREAM_BAD_REQUEST",
       message: "语音识别失败。",
+      reason: "ASR stream error (invalid_request_error)",
+      upstreamCode: "invalid_request_error",
+      requestId: "req-asr-123",
     });
     expect(studio.listTranscripts()).toHaveLength(0);
   });

@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from "react";
 import type { ArtifactMetadata, AuthSnapshot, Voice } from "../../../src/shared/types";
-import { ApiError, generateGen, type GenResponse } from "../api";
+import { generateGen, type GenResponse } from "../api";
 import { ArtifactPlayer } from "../components/ArtifactPlayer";
+import { ErrorMessage } from "../components/ErrorMessage";
 import { usePreferences } from "../preferences";
 
 interface RoleRow {
@@ -84,7 +85,7 @@ export function GenPage({
   const [outputPath, setOutputPath] = useState("");
   const [confirmPaid, setConfirmPaid] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [latest, setLatest] = useState<ArtifactMetadata | null>(null);
 
@@ -183,7 +184,7 @@ export function GenPage({
       onGenerated([result.artifact]);
       if (result.warnings.length) setNotice(result.warnings.join("；"));
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "场景音频生成失败。");
+      setError(caught);
     } finally {
       setBusy(false);
     }
@@ -290,7 +291,7 @@ export function GenPage({
             </details>
 
             {paid ? <label className="check-field paid-confirm"><input type="checkbox" checked={confirmPaid} onChange={(event) => setConfirmPaid(event.target.checked)} />{t("我确认当前为按量付费渠道，本次生成可能产生真实费用。")}</label> : null}
-            {error ? <p className="message error">{error}</p> : null}
+            <ErrorMessage error={error} fallback="场景音频生成失败。" />
             {notice ? <p className="message notice">{notice}</p> : null}
             <button className="button primary" type="submit" disabled={busy || !auth.configured}>{busy ? t("正在生成场景音频…") : t("生成场景音频")}</button>
           </fieldset>

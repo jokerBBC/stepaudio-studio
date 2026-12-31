@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { StudioError } from "./errors.js";
-import { errorType, mapHttpError } from "./client.js";
+import { StudioError, retryAfterSeconds, safeRequestId } from "./errors.js";
+import { errorType, mapHttpError, upstreamUnavailable } from "./client.js";
 import { requireApiKey, type ConfigStore, type CredentialStore } from "./config.js";
 import type { CustomVoiceStore } from "./custom-voices.js";
 import type { VoicePreviewStore } from "./previews.js";
@@ -148,7 +148,7 @@ export class VoiceTools {
     const { apiKey, snapshot } = this.#auth(input.confirmPaidApi);
     let bytes: Uint8Array;
     if (input.officialVoiceId) {
-      const response = await this.#fetch(`${snapshot.baseUrl}/audio/speech`, {
+      const response = await this.#request(`${snapshot.baseUrl}/audio/speech`, {
         method: "POST",
         headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json", accept: "audio/*" },
         body: JSON.stringify({
@@ -160,11 +160,17 @@ export class VoiceTools {
         }),
         signal: AbortSignal.timeout(this.#timeoutMs),
       });
-      if (!response.ok) throw mapHttpError(response.status, errorType(await response.text().catch(() => "")), snapshot.authMode);
+      const requestId = safeRequestId(response.headers.get("x-request-id"));
+      if (!response.ok) {
+        throw mapHttpError(response.status, errorType(await response.text().catch(() => "")), snapshot.authMode, {
+          requestId,
+          retryAfterSeconds: retryAfterSeconds(response.headers.get("retry-after")),
+        });
+      }
       bytes = new Uint8Array(await response.arrayBuffer());
     } else {
       const roleName = "音色";
-      const response = await this.#fetch(`${snapshot.baseUrl}/audio/generate`, {
+      const response = await this.#request(`${snapshot.baseUrl}/audio/generate`, {
         method: "POST",
         headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json", accept: "audio/*" },
         body: JSON.stringify({
@@ -176,7 +182,13 @@ export class VoiceTools {
         }),
         signal: AbortSignal.timeout(this.#timeoutMs),
       });
-      if (!response.ok) throw mapHttpError(response.status, errorType(await response.text().catch(() => "")), snapshot.authMode);
+      const requestId = safeRequestId(response.headers.get("x-request-id"));
+      if (!response.ok) {
+        throw mapHttpError(response.status, errorType(await response.text().catch(() => "")), snapshot.authMode, {
+          requestId,
+          retryAfterSeconds: retryAfterSeconds(response.headers.get("retry-after")),
+        });
+      }
       bytes = new Uint8Array(await response.arrayBuffer());
     }
     if (!bytes.byteLength || bytes.byteLength > 100 * 1024 * 1024) {
@@ -207,7 +219,7 @@ export class VoiceTools {
       throw new StudioError("INVALID_INPUT", "该音色尚未绑定可用的官方音色 ID。");
     }
     const { apiKey, snapshot } = this.#auth(input.confirmPaidApi);
-    const response = await this.#fetch(`${snapshot.baseUrl}/audio/speech`, {
+    const response = await this.#request(`${snapshot.baseUrl}/audio/speech`, {
       method: "POST",
       headers: {
         authorization: `Bearer ${apiKey}`,
@@ -222,8 +234,12 @@ export class VoiceTools {
       }),
       signal: AbortSignal.timeout(this.#timeoutMs),
     });
+    const requestId = safeRequestId(response.headers.get("x-request-id"));
     if (!response.ok) {
-      throw mapHttpError(response.status, errorType(await response.text().catch(() => "")), snapshot.authMode);
+      throw mapHttpError(response.status, errorType(await response.text().catch(() => "")), snapshot.authMode, {
+        requestId,
+        retryAfterSeconds: retryAfterSeconds(response.headers.get("retry-after")),
+      });
     }
     const bytes = new Uint8Array(await response.arrayBuffer());
     if (!bytes.byteLength || bytes.byteLength > 100 * 1024 * 1024) {
@@ -231,6 +247,14 @@ export class VoiceTools {
     }
     await this.#previews.save(voice.id, "wav", bytes);
     return voice;
+  }
+
+  async #request(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+    try {
+      return await this.#fetch(input, init);
+    } catch (error) {
+      throw upstreamUnavailable("无法连接 StepAudio 服务，请检查网络后重试。", error);
+    }
   }
 
   #auth(confirmPaidApi: boolean) {
@@ -249,29 +273,41 @@ export class VoiceTools {
     const form = new FormData();
     form.append("purpose", "storage");
     form.append("file", new Blob([Buffer.from(bytes)], { type: extension === "mp3" ? "audio/mpeg" : "audio/wav" }), filename);
-    const response = await this.#fetch(`${baseUrl}/files`, {
+    const response = await this.#request(`${baseUrl}/files`, {
       method: "POST",
       headers: { authorization: `Bearer ${apiKey}` },
       body: form,
       signal: AbortSignal.timeout(this.#timeoutMs),
     });
-    if (!response.ok) throw mapHttpError(response.status, errorType(await response.text().catch(() => "")), "host_login");
+    const requestId = safeRequestId(response.headers.get("x-request-id"));
+    if (!response.ok) {
+      throw mapHttpError(response.status, errorType(await response.text().catch(() => "")), "host_login", {
+        requestId,
+        retryAfterSeconds: retryAfterSeconds(response.headers.get("retry-after")),
+      });
+    }
     const payload = asRecord(await response.json().catch(() => undefined));
     const id = payload?.["id"];
-    if (typeof id !== "string" || !id) throw new StudioError("UPSTREAM_INVALID_RESPONSE", "文件上传响应缺少 file_id。");
+    if (typeof id !== "string" || !id) throw new StudioError("UPSTREAM_INVALID_RESPONSE", "文件上传响应缺少 file_id。", { requestId });
     return id;
   }
 
   async #json(url: string, apiKey: string, body: unknown): Promise<Record<string, unknown>> {
-    const response = await this.#fetch(url, {
+    const response = await this.#request(url, {
       method: "POST",
       headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json", accept: "application/json" },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(this.#timeoutMs),
     });
-    if (!response.ok) throw mapHttpError(response.status, errorType(await response.text().catch(() => "")), "host_login");
+    const requestId = safeRequestId(response.headers.get("x-request-id"));
+    if (!response.ok) {
+      throw mapHttpError(response.status, errorType(await response.text().catch(() => "")), "host_login", {
+        requestId,
+        retryAfterSeconds: retryAfterSeconds(response.headers.get("retry-after")),
+      });
+    }
     const payload = asRecord(await response.json().catch(() => undefined));
-    if (!payload) throw new StudioError("UPSTREAM_INVALID_RESPONSE", "上游响应格式无效。");
+    if (!payload) throw new StudioError("UPSTREAM_INVALID_RESPONSE", "上游响应格式无效。", { requestId });
     return payload;
   }
 }

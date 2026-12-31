@@ -3,7 +3,7 @@ import { createReadStream } from "node:fs";
 import { readFile, realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import type { Studio } from "../core/studio.js";
-import { asStudioError, StudioError, studioErrorStatus } from "../core/errors.js";
+import { asStudioError, StudioError, studioErrorPayload, studioErrorStatus } from "../core/errors.js";
 import { isPathInside, pluginRoot } from "../core/fs-utils.js";
 import {
   hostMatches,
@@ -53,14 +53,7 @@ function parseRange(header: string | undefined, size: number): Range | undefined
 
 function errorPayload(error: unknown) {
   const normalized = asStudioError(error);
-  return {
-    error: {
-      code: normalized.code,
-      message: normalized.message,
-      ...(normalized.status !== undefined ? { status: normalized.status } : {}),
-      retryable: normalized.retryable,
-    },
-  };
+  return { error: studioErrorPayload(normalized) };
 }
 
 export interface WorkbenchAppControls {

@@ -434,7 +434,10 @@ export class Studio {
     return new StudioError(
       "INVALID_INPUT",
       `参数无效：${location} ${issue?.message ?? "无法校验"}`,
-      { details: { issues: error.issues.slice(0, 5).map((item) => ({ path: item.path, message: item.message })) } },
+      {
+        reason: issue?.code ? `schema validation failed (${issue.code})` : "schema validation failed",
+        details: { issues: error.issues.slice(0, 5).map((item) => ({ path: item.path, message: item.message })) },
+      },
     );
   }
 }

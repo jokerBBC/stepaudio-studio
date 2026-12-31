@@ -1,4 +1,10 @@
-import { StudioError, type StudioErrorCode } from "./errors.js";
+import {
+  StudioError,
+  networkReason,
+  retryAfterSeconds,
+  safeRequestId,
+  type StudioErrorCode,
+} from "./errors.js";
 import { requireApiKey, type ArtifactStore, type ConfigStore, type CredentialStore } from "./config.js";
 import { candidatePath, saveAudioArtifact, saveTtsArtifact } from "./artifacts.js";
 import { GEN_MODEL, type ArtifactKind, type ArtifactResult, type GenInput, type TtsInput } from "../shared/types.js";
@@ -34,37 +40,90 @@ export function errorType(message: string): string | undefined {
   }
 }
 
-export function mapHttpError(status: number, type: string | undefined, authMode: string): StudioError {
+export function mapHttpError(
+  status: number,
+  type: string | undefined,
+  authMode: string,
+  options: { requestId?: string | undefined; retryAfterSeconds?: number | undefined } = {},
+): StudioError {
   const suffix = type ? `（${type}）` : "";
+  const reason = `upstream HTTP ${status}${type ? ` (${type})` : ""}`;
+  const requestId = safeRequestId(options.requestId);
+  const retryAfter = retryAfterSeconds(options.retryAfterSeconds);
   if (status === 401) {
     return new StudioError(
       "AUTH_EXPIRED",
       authMode === "host_login"
         ? "Step Code 登录态已过期。请重载会话或重启 Step Code 后重试。"
         : `独立 API 鉴权失败，请检查密钥。${suffix}`,
-      { status, retryable: false },
+      {
+        status,
+        retryable: false,
+        reason,
+        upstreamCode: type,
+        requestId,
+      },
     );
   }
-  if (status === 402) {
-    return new StudioError("UPSTREAM_QUOTA", `账户额度不足。${suffix}`, { status });
+  if (status === 403) {
+    return new StudioError("UPSTREAM_AUTH", `账户没有访问该接口或模型的权限。${suffix}`, {
+      status,
+      reason,
+      upstreamCode: type,
+      requestId,
+    });
   }
   if (status === 429) {
-    return new StudioError("UPSTREAM_RATE_LIMIT", `请求被限流或额度受限。${suffix}`, {
+    return new StudioError("UPSTREAM_RATE_LIMIT", `请求被限流，请稍后重试。${suffix}`, {
       status,
       retryable: true,
+      reason,
+      upstreamCode: type,
+      requestId,
+      retryAfterSeconds: retryAfter,
+      solutions: retryAfter !== undefined
+        ? [`等待 ${retryAfter} 秒后重试`, "降低并发或请求频率"]
+        : ["稍后重试", "降低并发或请求频率"],
+    });
+  }
+  if (status === 402) {
+    return new StudioError("UPSTREAM_QUOTA", `账户额度不足。${suffix}`, {
+      status,
+      reason,
+      upstreamCode: type,
+      requestId,
     });
   }
   if (status === 451) {
-    return new StudioError("UPSTREAM_REJECTED", `内容未通过审核。${suffix}`, { status });
+    return new StudioError("UPSTREAM_REJECTED", `内容未通过审核。${suffix}`, {
+      status,
+      reason,
+      upstreamCode: type,
+      requestId,
+    });
   }
   if (status === 500 || status === 503) {
-    return new StudioError("UPSTREAM_UNAVAILABLE", `StepAudio 服务暂时不可用。${suffix}`, {
+    return new StudioError("UPSTREAM_UNAVAILABLE", `StepAudio 服务暂时不可用，请稍后重试。${suffix}`, {
       status,
       retryable: true,
+      reason,
+      upstreamCode: type,
+      requestId,
     });
   }
   return new StudioError("UPSTREAM_BAD_REQUEST", `StepAudio 请求失败（HTTP ${status}）。${suffix}`, {
     status,
+    reason,
+    upstreamCode: type,
+    requestId,
+  });
+}
+
+export function upstreamUnavailable(message: string, error: unknown): StudioError {
+  return new StudioError("UPSTREAM_UNAVAILABLE", message, {
+    retryable: true,
+    reason: networkReason(error),
+    cause: error,
   });
 }
 
@@ -153,12 +212,13 @@ export class StepAudioClient {
           body: JSON.stringify(body),
           signal: controller.signal,
         });
-        const rawRequestId = response.headers.get("x-request-id");
-        const requestId =
-          rawRequestId && /^[A-Za-z0-9._:-]{1,128}$/.test(rawRequestId) ? rawRequestId : undefined;
+        const requestId = safeRequestId(response.headers.get("x-request-id"));
         if (!response.ok) {
           const text = await response.text().catch(() => "");
-          throw mapHttpError(response.status, errorType(text), snapshot.authMode);
+          throw mapHttpError(response.status, errorType(text), snapshot.authMode, {
+            requestId,
+            retryAfterSeconds: retryAfterSeconds(response.headers.get("retry-after")),
+          });
         }
         const contentType = response.headers.get("content-type") ?? "";
         if (contentType.includes("application/json")) {
@@ -189,7 +249,7 @@ export class StepAudioClient {
                   signal?.aborted ? "CANCELLED" : "UPSTREAM_UNAVAILABLE",
                   signal?.aborted ? "请求已取消；取消本地等待不保证上游不计费。" : "StepAudio 请求超时。",
                 )
-              : new StudioError("UPSTREAM_UNAVAILABLE", "无法连接 StepAudio 服务。", { cause: error });
+              : upstreamUnavailable("无法连接 StepAudio 服务，请检查网络后重试。", error);
         failures.push(normalized);
         break;
       } finally {
@@ -258,12 +318,13 @@ export class StepAudioClient {
         body: JSON.stringify(body),
         signal: controller.signal,
       });
-      const rawRequestId = response.headers.get("x-request-id");
-      const requestId =
-        rawRequestId && /^[A-Za-z0-9._:-]{1,128}$/.test(rawRequestId) ? rawRequestId : undefined;
+      const requestId = safeRequestId(response.headers.get("x-request-id"));
       if (!response.ok) {
         const text = await response.text().catch(() => "");
-        throw mapHttpError(response.status, errorType(text), snapshot.authMode);
+        throw mapHttpError(response.status, errorType(text), snapshot.authMode, {
+          requestId,
+          retryAfterSeconds: retryAfterSeconds(response.headers.get("retry-after")),
+        });
       }
       if ((response.headers.get("content-type") ?? "").includes("application/json")) {
         throw new StudioError("UPSTREAM_INVALID_RESPONSE", "上游未返回二进制音频。");
@@ -296,7 +357,7 @@ export class StepAudioClient {
           signal?.aborted ? "请求已取消；取消本地等待不保证上游不计费。" : "StepAudio Gen 请求超时。",
         );
       }
-      throw new StudioError("UPSTREAM_UNAVAILABLE", "无法连接 StepAudio Gen 服务。", { cause: error });
+      throw upstreamUnavailable("无法连接 StepAudio Gen 服务，请检查网络后重试。", error);
     } finally {
       clearTimeout(timer);
       signal?.removeEventListener("abort", onAbort);

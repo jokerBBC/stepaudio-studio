@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import type { ArtifactMetadata, Voice } from "../../../src/shared/types";
 import { ArtifactPlayer } from "../components/ArtifactPlayer";
+import { ErrorMessage } from "../components/ErrorMessage";
 import { usePreferences } from "../preferences";
 import { deleteCustomVoice } from "../api";
 
@@ -23,7 +24,7 @@ export function VoicesPage({
 }) {
   const { t } = usePreferences();
   const [query, setQuery] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const libraryVoices = useMemo(
     () => voices.filter((voice) =>
       view === "scene"
@@ -137,7 +138,7 @@ export function VoicesPage({
                       if (window.confirm(t("确定删除这个自定义音色吗？"))) {
                         void deleteCustomVoice(voice.id)
                           .then(() => onChanged())
-                          .catch(() => setError(t("删除音色失败。")));
+                          .catch((caught) => setError(caught));
                       }
                     }}
                   >
@@ -149,7 +150,7 @@ export function VoicesPage({
           );
         })}
       </div>
-      {error ? <p className="message error">{error}</p> : null}
+      <ErrorMessage error={error} fallback={t("删除音色失败。")} />
       {filtered.length === 0 ? <div className="panel empty-state"><h3>{t("没有匹配的音色")}</h3><p>{t("试试“温暖”“故事”或音色 ID。")}</p></div> : null}
     </section>
   );

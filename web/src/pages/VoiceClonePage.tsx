@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { AuthSnapshot, CustomVoiceRecord } from "../../../src/shared/types";
 import {
-  ApiError,
   cloneVoiceCreate,
   cloneVoicePreview,
   testCustomVoice,
   voicePreviewUrl,
 } from "../api";
+import { ErrorMessage } from "../components/ErrorMessage";
 import { usePreferences } from "../preferences";
 import { WavRecorder } from "../recorder";
 
@@ -37,7 +37,7 @@ export function VoiceClonePage({ auth, onChanged }: { auth: AuthSnapshot; onChan
   const [created, setCreated] = useState<CustomVoiceRecord | null>(null);
   const [testText, setTestText] = useState("然后当时让我觉得，哇，原来我可以找到自己之后，我可以专注于自己的内心，去去创造很多东西。所以那个时候，那个展览其实非常打开我，一个一个眼界的一个世界，我内心非常的触动。");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const recorderRef = useRef<WavRecorder | null>(null);
   const paid = auth.route === "pay_as_you_go";
 
@@ -156,7 +156,7 @@ export function VoiceClonePage({ auth, onChanged }: { auth: AuthSnapshot; onChan
       setCreated(voice);
       await onChanged();
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : t("创建克隆音色失败。"));
+      setError(caught);
     } finally {
       setBusy(false);
     }
@@ -178,7 +178,7 @@ export function VoiceClonePage({ auth, onChanged }: { auth: AuthSnapshot; onChan
       setCreated(voice);
       await onChanged();
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : t("生成测试语音失败。"));
+      setError(caught);
     } finally {
       setBusy(false);
     }
@@ -251,7 +251,7 @@ export function VoiceClonePage({ auth, onChanged }: { auth: AuthSnapshot; onChan
               {t("我确认拥有此声音的权利，并同意服务条款。")}
             </label>
             {paid ? <label className="check-field paid-confirm"><input type="checkbox" checked={confirmPaid} onChange={(event) => setConfirmPaid(event.target.checked)} />{t("我确认当前为按量付费渠道，本次克隆可能产生真实费用。")}</label> : null}
-            {error ? <p className="message error">{error}</p> : null}
+            <ErrorMessage error={error} fallback={t("创建克隆音色失败。")} />
             <button className="button primary" type="submit" disabled={busy || !file || !authorized || recording}>
               {busy ? t("正在处理…") : t("克隆声音，并同意服务条款")}
             </button>

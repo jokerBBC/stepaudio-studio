@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { AuthSnapshot, TranscriptRecord } from "../../../src/shared/types";
-import { ApiError, loadTranscripts, transcribeAudio } from "../api";
+import { loadTranscripts, transcribeAudio } from "../api";
 import { formatDate } from "../components/ArtifactPlayer";
+import { ErrorMessage } from "../components/ErrorMessage";
 import { usePreferences } from "../preferences";
 
 const MAX_BYTES = 100 * 1024 * 1024;
@@ -39,7 +40,7 @@ export function AsrPage({ auth }: { auth: AuthSnapshot }) {
   const [confirmPaid, setConfirmPaid] = useState(false);
   const [recording, setRecording] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [latest, setLatest] = useState<TranscriptRecord | null>(null);
   const [history, setHistory] = useState<TranscriptRecord[]>([]);
@@ -54,7 +55,7 @@ export function AsrPage({ auth }: { auth: AuthSnapshot }) {
   }
 
   useEffect(() => {
-    void refreshHistory().catch((caught) => setError(caught instanceof ApiError ? caught.message : "无法读取转写历史。"));
+    void refreshHistory().catch((caught) => setError(caught));
     return () => {
       streamRef.current?.getTracks().forEach((track) => track.stop());
     };
@@ -145,7 +146,7 @@ export function AsrPage({ auth }: { auth: AuthSnapshot }) {
       setLatest(result);
       setHistory(await loadTranscripts());
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "语音识别失败。");
+      setError(caught);
     } finally {
       setBusy(false);
     }
@@ -218,7 +219,7 @@ export function AsrPage({ auth }: { auth: AuthSnapshot }) {
             </details>
 
             {paid ? <label className="check-field paid-confirm"><input type="checkbox" checked={confirmPaid} onChange={(event) => setConfirmPaid(event.target.checked)} />{t("我确认当前为按量付费渠道，本次转写可能产生真实费用。")}</label> : null}
-            {error ? <p className="message error">{error}</p> : null}
+            <ErrorMessage error={error} fallback="语音识别失败。" />
             {notice ? <p className="message notice">{notice}</p> : null}
             <button className="button primary" type="submit" disabled={busy || !auth.configured}>{busy ? t("正在转写…") : t("开始转写")}</button>
           </fieldset>

@@ -39,7 +39,7 @@ npm run verify:package
 打包脚本使用 Python 3 标准库；插件运行本身不需要 Python。
 `verify:package` 会把 ZIP 解压到干净临时目录，并在没有 `node_modules` 的发布产物上重新运行 MCP 与 WebUI 冒烟测试。
 
-GitHub Actions 会在 Ubuntu、macOS、Windows 上使用 Node.js 20 和 26 运行类型检查、测试、构建、MCP/WebUI 冒烟与干净包验证。Secret Scan 工作流使用 gitleaks 扫描完整 Git 历史，并拒绝跟踪依赖、构建产物、ZIP、`.env`、凭据文件和日志。
+GitHub Actions 会在 Ubuntu、macOS、Windows 上使用 Node.js 20 和 26 运行依赖审计、类型检查、测试、构建、MCP/WebUI 冒烟与干净包验证。Secret Scan 工作流使用 gitleaks 扫描完整 Git 历史，并拒绝跟踪依赖、构建产物、ZIP、`.env`、凭据文件和日志。Dependabot 每周检查 npm 依赖与 GitHub Actions 更新；CI 与 Secret Scan 都会取消同一分支上过期的重复运行。
 
 ## 本地导入 Step Code
 
@@ -214,6 +214,7 @@ node scripts/import-previews.mjs "/path/to/preview-audio"
 - **输出路径被拒绝**：检查是否越过输出目录、扩展名不匹配或文件已存在。
 - **海外 URL**：在设置中选择“海外”，插件会自动使用 `api.stepfun.ai` 与对应渠道路径。
 - **MCP 已连接但工具报错**：安装、握手、认证、权限、模型调用和计费是不同状态，需要分别确认。
+- **查看错误详情**：MCP 和 WebUI 会返回稳定错误码、脱敏原因、可能原因、建议操作、`retryable` 和可用的 `request_id`；WebUI 可展开错误卡片查看。分享排障信息前请遮盖密钥、Cookie、票据和用户隐私数据。
 
 ## 验证边界
 

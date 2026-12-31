@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type { ArtifactMetadata, AuthSnapshot, PublicConfig, Voice } from "../../../src/shared/types";
-import { api, ApiError, type TtsResponse } from "../api";
+import { api, type TtsResponse } from "../api";
 import { ArtifactPlayer } from "../components/ArtifactPlayer";
+import { ErrorMessage } from "../components/ErrorMessage";
 import { usePreferences } from "../preferences";
 
 export function TtsPage({
@@ -39,7 +40,7 @@ export function TtsPage({
   const [outputPath, setOutputPath] = useState("");
   const [confirmPaid, setConfirmPaid] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [latest, setLatest] = useState<ArtifactMetadata[]>([]);
 
@@ -104,7 +105,7 @@ export function TtsPage({
       onGenerated(result.artifacts);
       if (result.warnings.length) setNotice(result.warnings.join("；"));
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "生成失败，请稍后重试。");
+      setError(caught);
     } finally {
       setBusy(false);
     }
@@ -252,7 +253,7 @@ export function TtsPage({
               </label>
             ) : null}
 
-            {error ? <p className="message error">{error}</p> : null}
+            <ErrorMessage error={error} fallback="生成失败，请稍后重试。" />
             {notice ? <p className="message notice">{notice}</p> : null}
             {!auth.configured ? <p className="message notice">{t("请先在 Step Code 登录 Step 账户，然后重载会话或重启。")}</p> : null}
 

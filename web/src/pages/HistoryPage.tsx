@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import type { ArtifactMetadata, TranscriptRecord, Voice } from "../../../src/shared/types";
-import { api, ApiError } from "../api";
+import { api } from "../api";
 import { ArtifactPlayer, formatDate } from "../components/ArtifactPlayer";
+import { ErrorMessage } from "../components/ErrorMessage";
 import { usePreferences } from "../preferences";
 
 type HistoryFilter = "tts" | "gen" | "music" | "asr";
@@ -73,7 +74,7 @@ export function HistoryPage({
   const { t } = usePreferences();
   const [filter, setFilter] = useState<HistoryFilter>("tts");
   const [deleting, setDeleting] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
 
   const visibleArtifacts = useMemo(
     () => (filter === "asr" ? [] : artifacts.filter((artifact) => (artifact.kind ?? "tts") === filter)),
@@ -92,7 +93,7 @@ export function HistoryPage({
       await api(`/api/artifacts/${encodeURIComponent(id)}`, { method: "DELETE" });
       onDeleted(id);
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "删除失败。");
+      setError(caught);
     } finally {
       setDeleting(null);
     }
@@ -124,7 +125,7 @@ export function HistoryPage({
         ))}
       </div>
 
-      {error ? <p className="message error">{error}</p> : null}
+      <ErrorMessage error={error} fallback="删除失败。" />
       {visibleArtifacts.length ? (
         <div className="history-grid">
           {visibleArtifacts.map((artifact) => (
