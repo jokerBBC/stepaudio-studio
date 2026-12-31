@@ -1,6 +1,6 @@
 {
   "name": "stepaudio-studio",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "private": true,
   "description": "Step Code desktop plugin for StepAudio 3 TTS and a local creative workbench.",
   "type": "module",

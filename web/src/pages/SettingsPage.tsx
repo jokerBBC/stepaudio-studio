@@ -4,7 +4,7 @@ import { saveSettings } from "../api";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { usePreferences } from "../preferences";
 
-function presetBaseUrl(route: PublicConfig["route"], region: PublicConfig["region"]): string {
+function presetBaseUrl(route: PublicConfig["route"], region: AuthSnapshot["region"]): string {
   const origin = region === "overseas" ? "https://api.stepfun.ai" : "https://api.stepfun.com";
   return route === "step_plan" ? `${origin}/step_plan/v1` : `${origin}/v1`;
 }
@@ -40,7 +40,15 @@ export function SettingsPage({
     setSampleRate(config.defaults.sampleRate);
   }, [config]);
 
-  const baseUrl = presetBaseUrl(route, region);
+  const effectiveRegion = region === "auto" ? auth.region : region;
+  const baseUrl = presetBaseUrl(route, effectiveRegion);
+  const regionNotice = region === "auto"
+    ? auth.regionSource === "host"
+      ? t("已从 Step Code 登录状态自动识别区域。")
+      : auth.regionSource === "config"
+        ? t("已从 Base URL 自动识别区域。")
+        : t("未检测到 Step Code 区域提示，当前按国内处理；可手动选择区域。")
+    : t("区域由手动设置固定。");
   const speechVoices = voices.filter((item) => item.usableForTts !== false);
   const knownVoice = speechVoices.some((item) => (item.upstreamId ?? item.id) === voice);
 
@@ -77,7 +85,7 @@ export function SettingsPage({
         <div>
           <p className="eyebrow">Settings</p>
           <h1>{t("设置")}</h1>
-          <p className="muted">{t("Step Plan 与按量付费复用同一个 Step Code 登录 Key，只切换区域与计费 URL。")}</p>
+          <p className="muted">{t("同一个账号的 Step Plan 与 API 调用复用该账号所属区域的 Key；区域默认跟随 Step Code 登录状态。")}</p>
         </div>
       </div>
 
@@ -89,13 +97,14 @@ export function SettingsPage({
               <span className={`status-dot ${auth.configured ? "ok" : "warn"}`} />
               <div>
                 <strong>{t(auth.configured ? "已复用 Step Code 登录凭据" : "未检测到 Step Code 登录凭据")}</strong>
-                <p>{t("无需手填 API Key；Step Plan、按量付费、国内和海外使用同一个登录 Key。")}</p>
+                <p>{t("无需手填 API Key；插件读取 Step Code 登录账号所属区域，国内与海外账号的 Key 不通用。")}</p>
               </div>
             </div>
             <div className="field-row">
               <label className="field">
                 <span>{t("区域")}</span>
                 <select value={region} onChange={(event) => setRegion(event.target.value as typeof region)}>
+                  <option value="auto">{t("自动（跟随 Step Code）")}</option>
                   <option value="domestic">{t("国内")}</option>
                   <option value="overseas">{t("海外")}</option>
                 </select>
@@ -108,6 +117,9 @@ export function SettingsPage({
                 </select>
               </label>
             </div>
+            <p className="hint">
+              {t("当前实际区域")}：{effectiveRegion === "domestic" ? t("国内") : t("海外")}。{regionNotice}
+            </p>
             <label className="field">
               <span>{t("自动选择的 Base URL")}</span>
               <input value={baseUrl} readOnly />

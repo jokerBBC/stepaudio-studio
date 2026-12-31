@@ -19,6 +19,7 @@ import {
   type ArtifactMetadata,
   type AuthSnapshot,
   type PublicConfig,
+  type ResolvedRegion,
   type ResponseFormat,
   type SampleRate,
   type StudioConfig,
@@ -37,7 +38,7 @@ const configSchema = z
   .object({
     authMode: z.enum(["host_login", "independent_api"]),
     route: z.enum(["step_plan", "pay_as_you_go"]),
-    region: z.enum(["domestic", "overseas"]),
+    region: z.enum(["auto", "domestic", "overseas"]),
     baseUrl: z.string().min(1).optional(),
     outputDir: z.string().min(1),
     defaults: z
@@ -56,7 +57,7 @@ function defaultConfig(): StudioConfig {
   return {
     authMode: "host_login",
     route: "step_plan",
-    region: "domestic",
+    region: "auto",
     outputDir: path.join(homedir(), ".stepaudio-studio", "artifacts"),
     defaults: {
       voice: "nuanxinlizi",
@@ -99,7 +100,7 @@ export class ConfigStore {
       const parsed = configSchema.safeParse(JSON.parse(raw));
       if (!parsed.success) throw new Error("invalid config");
       const config = parsed.data;
-      normalizeBaseUrl(config.baseUrl, config.route, config.region);
+      normalizeBaseUrl(config.baseUrl, config.route, config.region === "auto" ? "domestic" : config.region);
       assertOutsidePlugin(path.resolve(config.outputDir));
       this.#config = { ...config, outputDir: path.resolve(config.outputDir) };
       return config;
@@ -124,7 +125,11 @@ export class ConfigStore {
       throw new StudioError("INVALID_CONFIG", "设置无效，请检查认证模式、渠道与参数。");
     }
     const normalizedConfig = { ...parsed.data, outputDir: path.resolve(parsed.data.outputDir) };
-    normalizeBaseUrl(normalizedConfig.baseUrl, normalizedConfig.route, normalizedConfig.region);
+    normalizeBaseUrl(
+      normalizedConfig.baseUrl,
+      normalizedConfig.route,
+      normalizedConfig.region === "auto" ? "domestic" : normalizedConfig.region,
+    );
     assertOutsidePlugin(normalizedConfig.outputDir);
     await atomicWriteJson(this.configPath, normalizedConfig);
     this.#config = normalizedConfig;
@@ -133,7 +138,7 @@ export class ConfigStore {
 
   async publicConfig(credentialStored: boolean): Promise<PublicConfig> {
     const config = this.get();
-    return { ...config, version: "0.3.3", credentialStored };
+    return { ...config, version: "0.3.4", credentialStored };
   }
 }
 
@@ -185,12 +190,52 @@ export class CredentialStore {
   }
 }
 
+function regionFromEndpoint(value: string | undefined): ResolvedRegion | undefined {
+  if (!value?.trim()) return undefined;
+  try {
+    const parsed = new URL(value.trim());
+    if (parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.search || parsed.hash) {
+      return undefined;
+    }
+    if (parsed.hostname === "platform.stepfun.ai" || parsed.hostname === "api.stepfun.ai") return "overseas";
+    if (parsed.hostname === "platform.stepfun.com" || parsed.hostname === "api.stepfun.com") return "domestic";
+  } catch {
+    return undefined;
+  }
+  return undefined;
+}
+
+export function resolveRegion(
+  config: StudioConfig,
+  env: NodeJS.ProcessEnv,
+): { region: ResolvedRegion; source: "host" | "config" | "manual" | "fallback" } {
+  if (config.region !== "auto") return { region: config.region, source: "manual" };
+
+  const hostRegion =
+    regionFromEndpoint(env["STEPFUN_API_BASE_URL"]) ??
+    regionFromEndpoint(env["STEP_LOGIN_PROFILE_API_URL"]);
+  if (hostRegion) return { region: hostRegion, source: "host" };
+
+  const regionHint = env["STEPFUN_REGION"]?.trim().toLowerCase();
+  if (regionHint && ["overseas", "oversea", "global", "ai"].includes(regionHint)) {
+    return { region: "overseas", source: "host" };
+  }
+  if (regionHint && ["domestic", "china", "cn", "com"].includes(regionHint)) {
+    return { region: "domestic", source: "host" };
+  }
+
+  const configuredRegion = regionFromEndpoint(config.baseUrl);
+  if (configuredRegion) return { region: configuredRegion, source: "config" };
+  return { region: "domestic", source: "fallback" };
+}
+
 export function resolveAuth(
   config: StudioConfig,
   env: NodeJS.ProcessEnv,
   storedKey?: string,
 ): AuthSnapshot {
-  const baseUrl = normalizeBaseUrl(config.baseUrl, config.route, config.region);
+  const resolvedRegion = resolveRegion(config, env);
+  const baseUrl = normalizeBaseUrl(config.baseUrl, config.route, resolvedRegion.region);
   const key =
     config.authMode === "host_login"
       ? env["STEPFUN_API_KEY"]
@@ -199,7 +244,9 @@ export function resolveAuth(
     configured: Boolean(key && key.trim()),
     authMode: config.authMode,
     route: config.route,
-    region: config.region,
+    configuredRegion: config.region,
+    region: resolvedRegion.region,
+    regionSource: resolvedRegion.source,
     baseUrl,
     source: key ? (config.authMode === "host_login" ? "host" : "independent") : "none",
   };

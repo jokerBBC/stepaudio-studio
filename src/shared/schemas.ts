@@ -272,7 +272,7 @@ export const settingsInputSchema = z
   .object({
     auth_mode: z.enum(["host_login", "independent_api"]).optional(),
     route: z.enum(["step_plan", "pay_as_you_go"]).optional(),
-    region: z.enum(["domestic", "overseas"]).optional(),
+    region: z.enum(["auto", "domestic", "overseas"]).optional(),
     base_url: z.string().min(1).nullable().optional(),
     output_dir: z.string().min(1).optional(),
     defaults: z

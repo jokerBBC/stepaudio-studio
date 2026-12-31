@@ -21,7 +21,8 @@ credentials.json
 *.pfx
 
 # Internal documentation
-docs/
+docs/*
+!docs/backlog.md
 
 # Runtime data and generated audio
 .stepaudio-studio/

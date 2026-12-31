@@ -310,4 +310,127 @@ describe("M1 core", () => {
       /step_plan/,
     );
   });
+
+  it("auto-detects an overseas account from the Step Code host region hint", async () => {
+    const studio = new Studio({
+      home: path.join(root, "home-auto-overseas"),
+      env: {
+        STEPFUN_API_KEY: "host-secret",
+        STEPFUN_API_BASE_URL: "https://platform.stepfun.ai",
+      },
+    });
+    await studio.initialize();
+
+    expect(studio.authSnapshot()).toMatchObject({
+      configured: true,
+      configuredRegion: "auto",
+      region: "overseas",
+      regionSource: "host",
+      baseUrl: "https://api.stepfun.ai/step_plan/v1",
+    });
+    expect((await studio.publicConfig()).region).toBe("auto");
+
+    await studio.updateSettings({ route: "pay_as_you_go" });
+    expect(studio.authSnapshot().baseUrl).toBe("https://api.stepfun.ai/v1");
+  });
+
+  it("auto-detects a domestic account from the Step Code host region hint", async () => {
+    const studio = new Studio({
+      home: path.join(root, "home-auto-domestic"),
+      env: {
+        STEPFUN_API_KEY: "host-secret",
+        STEPFUN_API_BASE_URL: "https://platform.stepfun.com",
+      },
+    });
+    await studio.initialize();
+
+    expect(studio.authSnapshot()).toMatchObject({
+      region: "domestic",
+      regionSource: "host",
+      baseUrl: "https://api.stepfun.com/step_plan/v1",
+    });
+  });
+
+  it("supports the login profile endpoint as a region hint", async () => {
+    const studio = new Studio({
+      home: path.join(root, "home-profile-hint"),
+      env: {
+        STEPFUN_API_KEY: "host-secret",
+        STEP_LOGIN_PROFILE_API_URL: "https://api.stepfun.ai/step_plan",
+      },
+    });
+    await studio.initialize();
+
+    expect(studio.authSnapshot()).toMatchObject({
+      region: "overseas",
+      regionSource: "host",
+      baseUrl: "https://api.stepfun.ai/step_plan/v1",
+    });
+  });
+
+  it("lets a manual region override the host hint", async () => {
+    const studio = new Studio({
+      home: path.join(root, "home-manual-region"),
+      env: {
+        STEPFUN_API_KEY: "host-secret",
+        STEPFUN_API_BASE_URL: "https://platform.stepfun.ai",
+      },
+    });
+    await studio.initialize();
+    await studio.updateSettings({ region: "domestic" });
+
+    expect(studio.authSnapshot()).toMatchObject({
+      configuredRegion: "domestic",
+      region: "domestic",
+      regionSource: "manual",
+      baseUrl: "https://api.stepfun.com/step_plan/v1",
+    });
+  });
+
+  it("derives an automatic region from an explicit official Base URL", async () => {
+    const studio = new Studio({
+      home: path.join(root, "home-base-url-region"),
+      env: { STEPFUN_API_KEY: "host-secret" },
+    });
+    await studio.initialize();
+    await studio.updateSettings({ base_url: "https://api.stepfun.ai/step_plan/v1" });
+
+    expect(studio.authSnapshot()).toMatchObject({
+      region: "overseas",
+      regionSource: "config",
+      baseUrl: "https://api.stepfun.ai/step_plan/v1",
+    });
+  });
+
+  it("falls back to domestic when no reliable region hint is available", async () => {
+    const studio = new Studio({
+      home: path.join(root, "home-region-fallback"),
+      env: { STEPFUN_API_KEY: "host-secret" },
+    });
+    await studio.initialize();
+
+    expect(studio.authSnapshot()).toMatchObject({
+      configuredRegion: "auto",
+      region: "domestic",
+      regionSource: "fallback",
+      baseUrl: "https://api.stepfun.com/step_plan/v1",
+    });
+  });
+
+  it("ignores deceptive or non-official host region hints", async () => {
+    const studio = new Studio({
+      home: path.join(root, "home-untrusted-region-hint"),
+      env: {
+        STEPFUN_API_KEY: "host-secret",
+        STEPFUN_API_BASE_URL: "https://platform.stepfun.ai@evil.example",
+      },
+    });
+    await studio.initialize();
+
+    expect(studio.authSnapshot()).toMatchObject({
+      region: "domestic",
+      regionSource: "fallback",
+      baseUrl: "https://api.stepfun.com/step_plan/v1",
+    });
+  });
 });

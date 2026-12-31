@@ -3,7 +3,7 @@ import { mkdir, open, realpath, rename, unlink } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { StudioError } from "./errors.js";
-import type { Region, Route } from "../shared/types.js";
+import type { ResolvedRegion, Route } from "../shared/types.js";
 
 export const pluginRoot = path.resolve(fileURLToPath(new URL("../../", import.meta.url)));
 
@@ -71,7 +71,7 @@ export async function ensureSafeDirectory(directory: string): Promise<string> {
 export function normalizeBaseUrl(
   value: string | undefined,
   route: Route,
-  region: Region,
+  region: ResolvedRegion,
 ): string {
   if (!value) {
     const origin = region === "overseas" ? "https://api.stepfun.ai" : "https://api.stepfun.com";

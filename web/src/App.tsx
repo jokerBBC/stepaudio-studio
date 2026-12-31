@@ -136,7 +136,7 @@ export default function App() {
   }
 
   const { auth, config } = status;
-  const regionLabel = config.region === "domestic" ? "国内" : "海外";
+  const regionLabel = auth.region === "domestic" ? "国内" : "海外";
   const authTone = !auth.configured ? "warn" : auth.route === "pay_as_you_go" ? "paid" : "ok";
   const authTitle = !auth.configured
     ? "未登录"
@@ -244,7 +244,7 @@ export default function App() {
 
       <footer className="app-footer">
         <span>{t("M3 · TTS · Gen · Music · ASR · Voices · 仅监听 127.0.0.1")}</span>
-        <span>{t("Node.js 20+ · v0.3.3")}</span>
+        <span>{t("Node.js 20+ · v0.3.4")}</span>
       </footer>
     </div>
   );
