@@ -36,7 +36,8 @@ describe("plugin manifest and resources", () => {
   it("contains a discoverable Skill with matching frontmatter", async () => {
     const skillPath = path.join(root, "skills", "stepaudio-studio", "SKILL.md");
     const content = await readFile(skillPath, "utf8");
-    const frontmatter = /^---\n([\s\S]*?)\n---\n/.exec(content);
+    const normalized = content.replace(/\r\n/g, "\n");
+    const frontmatter = /^---\n([\s\S]*?)\n---\n/.exec(normalized);
     expect(frontmatter).not.toBeNull();
     expect(frontmatter?.[1]).toMatch(/^name: stepaudio-studio$/m);
     expect(frontmatter?.[1]).toMatch(/^description: .+/m);
@@ -59,8 +60,9 @@ describe("plugin manifest and resources", () => {
     ]);
     for (const file of files) {
       const content = await readFile(path.join(directory, file), "utf8");
-      expect(content).toMatch(/^---\n/);
-      expect(content).toMatch(/^description: .+/m);
+      const normalized = content.replace(/\r\n/g, "\n");
+      expect(normalized).toMatch(/^---\n/);
+      expect(normalized).toMatch(/^description: .+/m);
     }
   });
 
