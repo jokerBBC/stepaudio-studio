@@ -39,7 +39,7 @@ npm run verify:package
 打包脚本使用 Python 3 标准库；插件运行本身不需要 Python。
 `verify:package` 会把 ZIP 解压到干净临时目录，并在没有 `node_modules` 的发布产物上重新运行 MCP 与 WebUI 冒烟测试。
 
-GitHub Actions 会在 Ubuntu、macOS、Windows 上使用 Node.js 20 和 26 运行依赖审计、类型检查、测试、构建、MCP/WebUI 冒烟与干净包验证。Secret Scan 工作流使用 gitleaks 扫描完整 Git 历史，并拒绝跟踪依赖、构建产物、ZIP、`.env`、凭据文件和日志。Dependabot 每周检查 npm 依赖与 GitHub Actions 更新；CI 与 Secret Scan 都会取消同一分支上过期的重复运行。
+GitHub Actions 会在 Ubuntu 和 Windows 上使用 Node.js 20 和 26 自动运行依赖审计、类型检查、测试、构建、MCP/WebUI 冒烟与干净包验证。macOS 兼容性检查仅通过 `macOS Compatibility` 工作流手动触发，用于 Node.js、关键依赖大版本升级或正式发布前验证。Secret Scan 工作流使用 gitleaks 扫描完整 Git 历史，并拒绝跟踪依赖、构建产物、ZIP、`.env`、凭据文件和日志。Dependabot 每周检查 npm 依赖与 GitHub Actions 更新；CI 与 Secret Scan 都会取消同一分支上过期的重复运行。
 
 ## 本地导入 Step Code
 
