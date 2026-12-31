@@ -1,0 +1,287 @@
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import type { AuthSnapshot, CustomVoiceRecord } from "../../../src/shared/types";
+import {
+  ApiError,
+  cloneVoiceCreate,
+  cloneVoicePreview,
+  testCustomVoice,
+  voicePreviewUrl,
+} from "../api";
+import { usePreferences } from "../preferences";
+import { WavRecorder } from "../recorder";
+
+function fileToBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = String(reader.result);
+      resolve(result.slice(result.indexOf(",") + 1));
+    };
+    reader.onerror = () => reject(new Error("read failed"));
+    reader.readAsDataURL(file);
+  });
+}
+
+export function VoiceClonePage({ auth, onChanged }: { auth: AuthSnapshot; onChanged: () => Promise<void> }) {
+  const { t } = usePreferences();
+  const [file, setFile] = useState<File | null>(null);
+  const [originalUrl, setOriginalUrl] = useState<string | null>(null);
+  const [referenceText, setReferenceText] = useState("你看我新买的这件T恤咋样？才几十块钱，感觉质量还挺好的。");
+  const [language, setLanguage] = useState("zh");
+  const [name, setName] = useState("我的声音");
+  const [description, setDescription] = useState("");
+  const [authorized, setAuthorized] = useState(false);
+  const [confirmPaid, setConfirmPaid] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [recordSeconds, setRecordSeconds] = useState(0);
+  const [created, setCreated] = useState<CustomVoiceRecord | null>(null);
+  const [testText, setTestText] = useState("然后当时让我觉得，哇，原来我可以找到自己之后，我可以专注于自己的内心，去去创造很多东西。所以那个时候，那个展览其实非常打开我，一个一个眼界的一个世界，我内心非常的触动。");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const recorderRef = useRef<WavRecorder | null>(null);
+  const paid = auth.route === "pay_as_you_go";
+
+  useEffect(() => {
+    if (!file) {
+      setOriginalUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    setOriginalUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+
+  useEffect(() => {
+    if (!recording) return;
+    const timer = window.setInterval(() => setRecordSeconds((value) => value + 1), 1000);
+    return () => window.clearInterval(timer);
+  }, [recording]);
+
+  useEffect(() => {
+    if (recording && recordSeconds >= 18) void stopRecording();
+  }, [recordSeconds, recording]);
+
+  useEffect(() => () => recorderRef.current?.cancel(), []);
+
+  function chooseFile(next: File | null) {
+    setError(null);
+    setCreated(null);
+    if (!next) return;
+    const extension = next.name.split(".").pop()?.toLowerCase();
+    if (extension !== "mp3" && extension !== "wav") {
+      setError(t("音色克隆仅支持 mp3、wav 参考音频。"));
+      return;
+    }
+    if (next.size > 128 * 1024 * 1024) {
+      setError(t("参考音频必须小于 128 MB。"));
+      return;
+    }
+    setFile(next);
+  }
+
+  async function startRecording() {
+    setError(null);
+    try {
+      const recorder = new WavRecorder();
+      await recorder.start();
+      recorderRef.current = recorder;
+      setFile(null);
+      setCreated(null);
+      setRecordSeconds(0);
+      setRecording(true);
+    } catch {
+      setError(t("无法开始录音，请检查麦克风权限。"));
+    }
+  }
+
+  async function stopRecording() {
+    const recorder = recorderRef.current;
+    if (!recorder) return;
+    setRecording(false);
+    try {
+      const result = await recorder.stop();
+      recorderRef.current = null;
+      if (result.duration < 5) {
+        setError(t("录音至少需要 5 秒。"));
+        return;
+      }
+      setFile(result.file);
+      setCreated(null);
+    } catch {
+      setError(t("录音保存失败，请重试。"));
+    }
+  }
+
+  async function createClone(event: FormEvent) {
+    event.preventDefault();
+    setError(null);
+    if (!file) {
+      setError(t("请选择或录制参考音频。"));
+      return;
+    }
+    if (!name.trim()) {
+      setError(t("请填写音色名称。"));
+      return;
+    }
+    if (!authorized) {
+      setError(t("请确认拥有此声音的权利并同意服务条款。"));
+      return;
+    }
+    if (paid && !confirmPaid) {
+      setError(t("按量付费可能产生真实费用；生成前需要勾选确认。"));
+      return;
+    }
+    setBusy(true);
+    try {
+      const preview = await cloneVoicePreview({
+        audio_base64: await fileToBase64(file),
+        filename: file.name,
+        text: referenceText,
+        sample_text: testText,
+        name,
+        description,
+        language,
+        confirm_paid_api: confirmPaid,
+      });
+      const voice = await cloneVoiceCreate({
+        file_id: preview.fileId,
+        preview_voice_id: preview.voice.id,
+        text: referenceText,
+        name,
+        description,
+        language,
+        confirm_create: true,
+        confirm_paid_api: confirmPaid,
+      });
+      setCreated(voice);
+      await onChanged();
+    } catch (caught) {
+      setError(caught instanceof ApiError ? caught.message : t("创建克隆音色失败。"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function generateTest() {
+    if (!created) return;
+    setError(null);
+    if (paid && !confirmPaid) {
+      setError(t("按量付费可能产生真实费用；生成前需要勾选确认。"));
+      return;
+    }
+    setBusy(true);
+    try {
+      const voice = await testCustomVoice(created.id, {
+        sample_text: testText,
+        confirm_paid_api: confirmPaid,
+      });
+      setCreated(voice);
+      await onChanged();
+    } catch (caught) {
+      setError(caught instanceof ApiError ? caught.message : t("生成测试语音失败。"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="page voice-clone-page">
+      <div className="page-heading">
+        <div>
+          <p className="eyebrow">Voice library · Voice clone</p>
+          <h1>{t("声音克隆")}</h1>
+          <p className="muted">{t("用 5–18 秒音频克隆一个声音。")}</p>
+        </div>
+      </div>
+
+      <div className="clone-steps">
+        <section className={`panel clone-step ${file ? "completed" : "active"}`}>
+          <div className="clone-step-heading">
+            <span className="step-number">{file ? "✓" : "1"}</span>
+            <div><h2>{t("朗读并录制")}</h2><p>{t("在安静的环境中朗读以下段落，约需 10–15 秒。")}</p></div>
+          </div>
+          <label className="field language-field">
+            <span>{t("语言")}</span>
+            <select value={language} onChange={(event) => setLanguage(event.target.value)}>
+              <option value="zh">🇨🇳 {t("中文")}</option>
+              <option value="en">🇺🇸 English</option>
+              <option value="ja">🇯🇵 日本語</option>
+              <option value="ko">🇰🇷 한국어</option>
+            </select>
+          </label>
+          <label className="field">
+            <span>{t("请朗读")}</span>
+            <textarea rows={4} value={referenceText} onChange={(event) => setReferenceText(event.target.value)} />
+          </label>
+          <div className="clone-record-row">
+            <button type="button" className={recording ? "button danger" : "button primary"} onClick={() => void (recording ? stopRecording() : startRecording())}>
+              {recording ? `${t("停止录音")} · ${recordSeconds}s` : t("开始录制")}
+            </button>
+            <label className="button secondary upload-button">
+              {t("上传音频")}
+              <input type="file" accept=".mp3,.wav,audio/*" onChange={(event) => chooseFile(event.target.files?.[0] ?? null)} />
+            </label>
+            <span className="hint">5–18s · mp3 / wav</span>
+          </div>
+          {originalUrl ? (
+            <div className="original-audio">
+              <span>{t("原始录音")}</span>
+              <audio controls preload="metadata" src={originalUrl} />
+            </div>
+          ) : null}
+        </section>
+
+        <section className={`panel clone-step ${created ? "completed" : file ? "active" : ""}`}>
+          <div className="clone-step-heading">
+            <span className="step-number">{created ? "✓" : "2"}</span>
+            <div><h2>{t("命名与授权确认")}</h2><p>{t("为你的声音命名，并确认你拥有克隆它的权利。")}</p></div>
+          </div>
+          <form onSubmit={createClone}>
+            <label className="field">
+              <span>{t("声音名称")}</span>
+              <input value={name} maxLength={30} onChange={(event) => setName(event.target.value)} placeholder={t("我的声音")} />
+              <small>{t("为声音起一个易于识别的名称，之后可在声音库中快速找到它。")}</small>
+            </label>
+            <label className="field">
+              <span>{t("描述")} <b>{Array.from(description).length}/140</b></span>
+              <textarea rows={3} maxLength={140} value={description} onChange={(event) => setDescription(event.target.value)} placeholder={t("例如：温暖、耐心的老师声音")} />
+            </label>
+            <label className="check-field clone-authorization">
+              <input type="checkbox" checked={authorized} onChange={(event) => setAuthorized(event.target.checked)} />
+              {t("我确认拥有此声音的权利，并同意服务条款。")}
+            </label>
+            {paid ? <label className="check-field paid-confirm"><input type="checkbox" checked={confirmPaid} onChange={(event) => setConfirmPaid(event.target.checked)} />{t("我确认当前为按量付费渠道，本次克隆可能产生真实费用。")}</label> : null}
+            {error ? <p className="message error">{error}</p> : null}
+            <button className="button primary" type="submit" disabled={busy || !file || !authorized || recording}>
+              {busy ? t("正在处理…") : t("克隆声音，并同意服务条款")}
+            </button>
+          </form>
+        </section>
+
+        <section className={`panel clone-step ${created ? "active" : ""}`}>
+          <div className="clone-step-heading">
+            <span className="step-number">3</span>
+            <div><h2>{t("对比与测试")}</h2><p>{t("对比原始录音与克隆效果，然后用自定义文本测试。")}</p></div>
+          </div>
+          <div className="clone-compare-grid">
+            <div className="clone-audio-card">
+              <span>{t("原始录音")}</span>
+              {originalUrl ? <audio controls preload="metadata" src={originalUrl} /> : <p className="hint">—</p>}
+            </div>
+            <div className="clone-audio-card">
+              <span>{created ? `${t("已生成")} · ${created.name}` : t("已生成 · 我的声音")}</span>
+              {created ? <audio controls preload="metadata" src={voicePreviewUrl(created.id)} /> : <p className="hint">—</p>}
+            </div>
+          </div>
+          <label className="field">
+            <span>{t("测试文本")}</span>
+            <textarea rows={5} value={testText} onChange={(event) => setTestText(event.target.value)} />
+          </label>
+          <button className="button primary" type="button" disabled={!created || busy} onClick={() => void generateTest()}>
+            {busy ? t("正在生成…") : t("生成测试")}
+          </button>
+        </section>
+      </div>
+    </section>
+  );
+}

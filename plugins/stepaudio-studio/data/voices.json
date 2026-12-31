@@ -1,0 +1,29 @@
+[
+  {
+    "id": "nuanxinlizi",
+    "name": "暖心栗子",
+    "description": "温暖、自然的中文女声，适合欢迎语、旁白与内容朗读。",
+    "languages": ["zh"],
+    "tags": ["温暖", "自然", "旁白"],
+    "sampleText": "欢迎来到 StepAudio 工作台，希望今天创作顺利。",
+    "source": "builtin"
+  },
+  {
+    "id": "kailangqingnian",
+    "name": "开朗青年",
+    "description": "明亮、有活力的中文青年音色，适合介绍、播报与轻松内容。",
+    "languages": ["zh"],
+    "tags": ["开朗", "活力", "播报"],
+    "sampleText": "你好，很高兴和你一起开始今天的创作。",
+    "source": "builtin"
+  },
+  {
+    "id": "linjiagege",
+    "name": "邻家哥哥",
+    "description": "亲切、松弛的中文男声，适合故事、对话与日常叙述。",
+    "languages": ["zh"],
+    "tags": ["亲切", "松弛", "故事"],
+    "sampleText": "慢慢来，我们先把这段故事讲完。",
+    "source": "builtin"
+  }
+]

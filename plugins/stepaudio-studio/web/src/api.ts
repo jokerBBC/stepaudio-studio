@@ -1,0 +1,189 @@
+import type {
+  ArtifactMetadata,
+  AuthSnapshot,
+  CustomVoiceRecord,
+  MusicJob,
+  PublicConfig,
+  TranscriptRecord,
+  Voice,
+} from "../../src/shared/types";
+
+export class ApiError extends Error {
+  readonly code: string;
+  readonly status: number;
+
+  constructor(message: string, code: string, status: number) {
+    super(message);
+    this.name = "ApiError";
+    this.code = code;
+    this.status = status;
+  }
+}
+
+export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const headers = new Headers(init.headers);
+  if (init.body !== undefined) headers.set("content-type", "application/json");
+  const response = await fetch(path, {
+    credentials: "same-origin",
+    ...init,
+    headers,
+  });
+  if (!response.ok) {
+    const payload = (await response.json().catch(() => undefined)) as
+      | { error?: { message?: string; code?: string } }
+      | undefined;
+    throw new ApiError(
+      payload?.error?.message ?? `请求失败（HTTP ${response.status}）`,
+      payload?.error?.code ?? "INTERNAL",
+      response.status,
+    );
+  }
+  return (await response.json()) as T;
+}
+
+export async function exchangeSession(token: string): Promise<void> {
+  await api("/api/session", {
+    method: "POST",
+    body: JSON.stringify({ token }),
+  });
+}
+
+export interface StatusResponse {
+  auth: AuthSnapshot;
+  config: PublicConfig;
+}
+
+export interface ArtifactsResponse {
+  artifacts: ArtifactMetadata[];
+}
+
+export interface TtsResponse {
+  model: string;
+  route: string;
+  artifacts: ArtifactMetadata[];
+  warnings: string[];
+}
+
+export interface GenResponse {
+  model: string;
+  route: string;
+  artifact: ArtifactMetadata;
+  warnings: string[];
+}
+
+export interface MusicSubmitResponse {
+  job: MusicJob;
+  reused: boolean;
+  warning?: string;
+}
+
+export interface MusicQueryResponse {
+  job: MusicJob;
+  pollAfterSeconds: number;
+}
+
+export interface MusicJobsResponse {
+  jobs: MusicJob[];
+}
+
+export interface TranscriptsResponse {
+  transcripts: TranscriptRecord[];
+}
+
+export interface VoiceClonePreviewResponse {
+  voice: CustomVoiceRecord;
+  fileId: string;
+}
+
+export async function loadStatus(): Promise<StatusResponse> {
+  return api<StatusResponse>("/api/status");
+}
+
+export async function loadVoices(query = ""): Promise<Voice[]> {
+  const suffix = query ? `?query=${encodeURIComponent(query)}` : "";
+  const result = await api<{ voices: Voice[] }>(`/api/voices${suffix}`);
+  return result.voices;
+}
+
+export async function loadArtifacts(): Promise<ArtifactMetadata[]> {
+  const result = await api<ArtifactsResponse>("/api/artifacts");
+  return result.artifacts;
+}
+
+export async function saveSettings(payload: Record<string, unknown>): Promise<PublicConfig> {
+  return api<PublicConfig>("/api/settings", {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function generateGen(payload: Record<string, unknown>): Promise<GenResponse> {
+  return api<GenResponse>("/api/gen", { method: "POST", body: JSON.stringify(payload) });
+}
+
+export async function submitMusic(payload: Record<string, unknown>): Promise<MusicSubmitResponse> {
+  return api<MusicSubmitResponse>("/api/music/submit", { method: "POST", body: JSON.stringify(payload) });
+}
+
+export async function queryMusic(jobId: string): Promise<MusicQueryResponse> {
+  return api<MusicQueryResponse>("/api/music/query", {
+    method: "POST",
+    body: JSON.stringify({ job_id: jobId }),
+  });
+}
+
+export async function loadMusicJobs(): Promise<MusicJob[]> {
+  return (await api<MusicJobsResponse>("/api/music/jobs")).jobs;
+}
+
+export async function transcribeAudio(payload: Record<string, unknown>): Promise<TranscriptRecord> {
+  return api<TranscriptRecord>("/api/asr/transcribe", { method: "POST", body: JSON.stringify(payload) });
+}
+
+export async function loadTranscripts(): Promise<TranscriptRecord[]> {
+  return (await api<TranscriptsResponse>("/api/transcripts")).transcripts;
+}
+
+export async function cloneVoicePreview(payload: Record<string, unknown>): Promise<VoiceClonePreviewResponse> {
+  return api<VoiceClonePreviewResponse>("/api/voices/clone/preview", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function cloneVoiceCreate(payload: Record<string, unknown>): Promise<CustomVoiceRecord> {
+  return api<CustomVoiceRecord>("/api/voices/clone/create", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function designVoicePreview(payload: Record<string, unknown>): Promise<CustomVoiceRecord> {
+  return api<CustomVoiceRecord>("/api/voices/design/preview", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function testCustomVoice(voiceId: string, payload: Record<string, unknown>): Promise<CustomVoiceRecord> {
+  return api<CustomVoiceRecord>(`/api/voices/${encodeURIComponent(voiceId)}/test`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function deleteCustomVoice(id: string): Promise<void> {
+  await api(`/api/voices/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+export function audioUrl(id: string): string {
+  return `/api/artifacts/${encodeURIComponent(id)}/audio`;
+}
+
+export function downloadUrl(id: string): string {
+  return `/api/artifacts/${encodeURIComponent(id)}/download`;
+}
+
+export function voicePreviewUrl(id: string): string {
+  return `/api/voices/${encodeURIComponent(id)}/preview`;
+}

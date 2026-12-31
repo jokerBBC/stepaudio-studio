@@ -1,0 +1,52 @@
+# Dependencies
+node_modules/
+
+# Build outputs and archives
+dist/
+web/dist/
+*.zip
+*.tsbuildinfo
+
+# Environment and credentials
+.env
+.env.*
+!.env.example
+.stepcode/
+auth.json
+credentials.json
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Internal documentation
+docs/
+
+# Runtime data and generated audio
+.stepaudio-studio/
+artifacts/
+previews/
+*.mp3
+*.wav
+*.flac
+*.opus
+*.pcm
+
+# Logs, caches, and temporary files
+*.log
+logs/
+tmp/
+temp/
+coverage/
+.vitest/
+.pytest_cache/
+__pycache__/
+*.pyc
+nul
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp

@@ -1,0 +1,316 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
+
+export type Locale = "zh" | "en";
+export type Theme = "dark" | "warm";
+
+interface PreferencesValue {
+  locale: Locale;
+  theme: Theme;
+  setLocale: (locale: Locale) => void;
+  toggleTheme: () => void;
+  t: (text: string) => string;
+}
+
+const PreferencesContext = createContext<PreferencesValue | null>(null);
+
+const dictionary: Record<string, string> = {
+  "StepAudio 3 · 本地创作工作台": "StepAudio 3 · Local creative workbench",
+  "语音合成": "Speech",
+  "场景音频": "Scene Audio",
+  "音乐创作": "Music",
+  "语音识别": "Transcribe",
+  "音色库": "Voices",
+  "语音合成库": "Speech library",
+  "场景角色预设库": "Scene role presets",
+  "音色库分类": "Voice library categories",
+  "官方音色与正式克隆音色，可直接用于语音合成。": "Official and formally cloned voices, ready for speech synthesis.",
+  "由声音设计生成的角色预设，可在场景音频中直接选择。": "Role presets created with Voice Design and selectable in Scene Audio.",
+  "去场景选择": "Choose in Scene Audio",
+  "在场景音频的角色编辑器中可选择此预设。": "Select this preset in the role editor in Scene Audio.",
+  "历史": "History",
+  "设置": "Settings",
+  "历史与下载": "History & Downloads",
+  "M2 · TTS · Gen · Music · ASR · Voices · 仅监听 127.0.0.1": "M2 · TTS · Gen · Music · ASR · Voices · Loopback only",
+  "Node.js 20+ · v0.3.3": "Node.js 20+ · v0.3.3",
+  "已登录": "Signed in",
+  "使用中": "Active",
+  "未登录": "Not signed in",
+  "请先登录 Step Code": "Sign in to Step Code first",
+  "Step Plan（国内）": "Step Plan (China)",
+  "Step Plan（海外）": "Step Plan (Global)",
+  "API Key 按量付费（国内）": "API Key PAYG (China)",
+  "API Key 按量付费（海外）": "API Key PAYG (Global)",
+  "切换暖色主题": "Toggle warm theme",
+  "切换深色主题": "Toggle dark theme",
+  "输入文本、选择音色并保存为本地音频。默认只生成 1 个候选以控制费用。": "Enter text, choose a voice, and save locally. One candidate by default to control cost.",
+  "脚本文本": "Script",
+  "音色": "Voice",
+  "自定义音色 ID…": "Custom voice ID…",
+  "自定义音色 ID": "Custom voice ID",
+  "输出格式": "Format",
+  "语速": "Speed",
+  "候选数量": "Candidates",
+  "1 个（推荐）": "1 (recommended)",
+  "3 个（分别计费）": "3 (billed separately)",
+  "高级参数": "Advanced",
+  "全局 instruction（最多 500 字符）": "Global instruction (max 500 characters)",
+  "音量": "Volume",
+  "采样率": "Sample rate",
+  "文本归一化": "Text normalization",
+  "发音映射 pronunciation_map（JSON）": "Pronunciation map (JSON)",
+  "过滤 Markdown": "Filter Markdown",
+  "输出路径（相对输出目录，可选）": "Output path (relative to output directory, optional)",
+  "M1 只保存非流式二进制音频；return_url、timestamp 和 SSE 组合会返回明确的“暂不支持”错误。": "Only non-streaming binary audio is saved. return_url, timestamp, and SSE return a clear unsupported error.",
+  "我确认当前为按量付费渠道，本次生成可能产生真实费用。": "I understand this is pay-as-you-go and may incur real charges.",
+  "生成语音": "Generate speech",
+  "正在生成并保存…": "Generating and saving…",
+  "生成 3 个候选": "Generate 3 candidates",
+  "最新结果": "Latest result",
+  "不返回 Base64": "No Base64",
+  "等待第一段音频": "Waiting for your first audio",
+  "生成后会在这里试听、下载，并自动进入历史记录。": "Results will appear here for playback, download, and history.",
+  "下载音频": "Download audio",
+  "删除": "Delete",
+  "旧版本未记录音频文本": "Text was not recorded by the old version",
+  "展开文本": "Expand text",
+  "收起文本": "Collapse text",
+  "确定删除这条音频历史吗？文件也会从输出目录删除。": "Delete this audio from history and the output directory?",
+  "用角色、台词、音效和 BGM 描述一次生成完整声音场景。": "Create a complete sound scene from roles, dialogue, effects, and BGM.",
+  "场景 instruction": "Scene instruction",
+  "角色": "Roles",
+  "添加角色": "Add role",
+  "音色描述": "Voice description",
+  "剧本时间线": "Script timeline",
+  "添加对白": "Add dialogue",
+  "添加音效": "Add sound",
+  "类型": "Type",
+  "对白": "Dialogue",
+  "音效 / BGM": "Sound / BGM",
+  "说话人": "Speaker",
+  "请选择": "Choose",
+  "声音描述（自动包裹 []）": "Sound description (auto-wrapped in [])",
+  "台词（语气写在小括号中）": "Dialogue (put delivery cues in parentheses)",
+  "格式": "Format",
+  "发音映射（JSON）": "Pronunciation map (JSON)",
+  "输出路径（可选）": "Output path (optional)",
+  "生成场景音频": "Generate scene audio",
+  "正在生成场景音频…": "Generating scene audio…",
+  "等待场景音频": "Waiting for scene audio",
+  "生成后可试听、下载，并自动进入历史。": "Playback, download, and history appear after generation.",
+  "角色 + 时间线": "Roles + timeline",
+  "音乐作品": "Music track",
+  "原生": "Native",
+  "提交于": "Submitted",
+  "我确认当前为按量付费渠道，本次音乐任务可能产生真实费用。": "I understand this music job is pay-as-you-go and may incur real charges.",
+  "我确认当前为按量付费渠道，本次转写可能产生真实费用。": "I understand this transcription is pay-as-you-go and may incur real charges.",
+  "按量付费可能产生真实费用；生成前需要勾选确认。": "Pay-as-you-go may incur real charges. Confirm before generation.",
+  "请先在 Step Code 登录 Step 账户，然后重载会话或重启。": "Sign in to Step Code, then reload the session or restart.",
+  "M2 仅开放 text_to_music 歌曲与纯音乐；提交后每 5 秒查询原任务。": "M2 supports text_to_music songs and instrumentals. The original task is polled every 5 seconds.",
+  "刷新任务": "Refresh jobs",
+  "风格描述 caption": "Style caption",
+  "标题（可选）": "Title (optional)",
+  "纯音乐（不填写歌词）": "Instrumental (no lyrics)",
+  "歌词（可选，留空由模型写词）": "Lyrics (optional, leave blank for auto-writing)",
+  "MP3 / Opus 比特率": "MP3 / Opus bitrate",
+  "改写歌词": "Rewrite lyrics",
+  "跳过 caption 自动改写": "Skip caption rewrite",
+  "提交音乐任务": "Submit music job",
+  "正在提交…": "Submitting…",
+  "当前任务": "Current job",
+  "尚未提交音乐任务": "No music job submitted",
+  "完整歌曲通常需要数十秒到数分钟。": "A full song usually takes tens of seconds to minutes.",
+  "任务历史": "Job history",
+  "暂无任务。": "No jobs yet.",
+  "立即查询": "Query now",
+  "每 5 秒自动查询；取消本地等待不保证上游不计费。": "Auto-query every 5 seconds. Cancelling locally does not guarantee upstream billing stops.",
+  "上传本地音频或使用麦克风录音，SSE 返回最终转写文本与可选时间戳。": "Upload audio or record with a microphone. SSE returns final text and optional timestamps.",
+  "刷新历史": "Refresh history",
+  "选择音频文件": "Choose audio file",
+  "ogg / mp3 / wav / pcm / m4a，小于 100 MB": "ogg / mp3 / wav / pcm / m4a, under 100 MB",
+  "麦克风录音": "Record microphone",
+  "停止录音": "Stop recording",
+  "清除文件": "Clear file",
+  "模型": "Model",
+  "语言": "Language",
+  "热词（逗号分隔）": "Hotwords (comma-separated)",
+  "ITN 文本规范化": "ITN normalization",
+  "返回时间戳": "Return timestamps",
+  "关闭 VAD": "Disable VAD",
+  "PCM 采样率": "PCM sample rate",
+  "PCM 位深": "PCM bit depth",
+  "PCM 声道": "PCM channels",
+  "单声道": "Mono",
+  "双声道": "Stereo",
+  "开始转写": "Transcribe",
+  "正在转写…": "Transcribing…",
+  "转写结果": "Transcript",
+  "等待转写": "Waiting for transcript",
+  "最终文本以 transcript.text.done 事件为准。": "Final text comes from the transcript.text.done event.",
+  "复制文本": "Copy text",
+  "下载 TXT": "Download TXT",
+  "转写历史": "Transcript history",
+  "暂无转写记录。": "No transcripts yet.",
+  "全部": "All",
+  "该分类还没有记录": "No records in this category",
+  "生成音频或完成转写后，记录会出现在这里。": "Records appear here after generation or transcription.",
+  "按功能查看音频与转写记录；删除音频时会同时移除 sidecar。": "Browse audio and transcripts by feature. Deleting audio also removes its sidecar.",
+  "Step Plan 与按量付费复用同一个 Step Code 登录 Key，只切换区域与计费 URL。": "Step Plan and pay-as-you-go reuse the same Step Code key; only region and billing URL change.",
+  "登录与计费": "Account & billing",
+  "已复用 Step Code 登录凭据": "Using Step Code sign-in credentials",
+  "未检测到 Step Code 登录凭据": "No Step Code credentials detected",
+  "无需手填 API Key；Step Plan、按量付费、国内和海外使用同一个登录 Key。": "No API key entry needed. Step Plan, PAYG, China, and Global use the same sign-in key.",
+  "区域": "Region",
+  "国内": "China",
+  "海外": "Global",
+  "计费渠道": "Billing route",
+  "按量付费": "Pay as you go",
+  "自动选择的 Base URL": "Automatic Base URL",
+  "插件不会在失败后静默切换账户、区域或渠道。按量付费每次生成前仍需显式确认费用。": "The plugin never silently switches account, region, or route. PAYG requires explicit confirmation before each generation.",
+  "输出与默认参数": "Output & defaults",
+  "输出目录": "Output directory",
+  "默认音色": "Default voice",
+  "默认格式": "Default format",
+  "默认采样率": "Default sample rate",
+  "输出目录不能位于插件包内；所有音频先写临时文件，再以原子方式暴露。": "Output cannot be inside the plugin package. Audio is written to a temp file before atomic publication.",
+  "保存设置": "Save settings",
+  "正在保存…": "Saving…",
+  "内置目录是官方音色的兜底清单，不是永久全集；也可以直接输入其他官方音色 ID。": "The built-in catalog is a fallback, not a permanent complete list. Other official voice IDs can be used directly.",
+  "搜索": "Search",
+  "名称、标签或语言": "Name, tag, or language",
+  "默认试听": "Sample",
+  "用于合成": "Use for speech",
+  "载入试听文案": "Load sample text",
+  "没有匹配的音色": "No matching voices",
+  "试试“温暖”“故事”或音色 ID。": "Try “warm”, “story”, or a voice ID.",
+  "声音设计": "Voice design",
+  "角色名": "Role name",
+  "场景角色预设": "Scene role preset",
+  "自定义角色": "Custom role",
+  "还没有场景角色预设。": "No scene role presets yet.",
+  "去声音设计": "Open Voice Design",
+  "请填写角色名。": "Enter a role name.",
+  "例如：深夜电台": "For example: Late-night radio",
+  "声音克隆": "Voice clone",
+  "官方": "Official",
+  "仅试听": "Preview only",
+  "音色名称": "Voice name",
+  "试听文本": "Sample text",
+  "官方音色 ID（可选）": "Official voice ID (optional)",
+  "填写官方音色 ID 后，试听使用该 ID 的 TTS，保存的音色可直接用于语音合成；留空则使用 Gen 生成设计试听。": "With an official voice ID, preview uses TTS and the saved voice can be used for speech. Leave blank to generate a Gen design preview.",
+  "我确认当前为按量付费渠道，本次设计试听可能产生真实费用。": "I understand this design preview is pay-as-you-go and may incur real charges.",
+  "正在生成…": "Generating…",
+  "设计试听": "Design preview",
+  "已绑定官方音色 ID，可用于 TTS。": "Official voice ID bound; ready for TTS.",
+  "当前仅保存试听，不能直接用于 TTS。": "Preview only; not yet available for TTS.",
+  "等待设计试听": "Waiting for design preview",
+  "生成后会保存在音色库中，不会进入音频历史。": "Saved in the voice library, not audio history.",
+  "音色设计试听失败。": "Voice design preview failed.",
+  "用自然语言描述音色并生成试听。官方正式音色设计创建 API 尚未公开；未绑定官方音色 ID 时仅保存试听。": "Describe a voice and generate a preview. The official formal design API is not public yet; without an official voice ID only a preview is saved.",
+  "生成设计试听": "Generate design preview",
+  "上传 5–18 秒 mp3/wav 参考音频，先生成试听，确认后再创建正式音色。": "Upload 5–18 seconds of mp3/wav reference audio, preview first, then create a formal voice after confirmation.",
+  "选择参考音频": "Choose reference audio",
+  "参考音频对应文本（可选）": "Reference transcript (optional)",
+  "音色克隆仅支持 mp3、wav 参考音频。": "Voice cloning supports mp3/wav reference audio only.",
+  "我确认当前为按量付费渠道，本次克隆试听可能产生真实费用。": "I understand this clone preview is pay-as-you-go and may incur real charges.",
+  "克隆试听失败。": "Clone preview failed.",
+  "克隆试听": "Clone preview",
+  "正式音色已创建，可用于 TTS。": "Formal voice created; ready for TTS.",
+  "我确认创建正式克隆音色可能收费。": "I confirm that creating a formal cloned voice may incur charges.",
+  "创建正式音色": "Create formal voice",
+  "创建克隆音色失败。": "Failed to create cloned voice.",
+  "等待克隆试听": "Waiting for clone preview",
+  "试听不会创建正式音色，也不会进入音频历史。": "Preview does not create a formal voice and does not enter audio history.",
+  "请选择参考音频。": "Choose reference audio.",
+  "创建正式音色前必须确认可能收费。": "Confirm possible charges before creating a formal voice.",
+  "确定删除这个自定义音色吗？": "Delete this custom voice?",
+  "删除音色失败。": "Failed to delete voice.",
+  "M3 · TTS · Gen · Music · ASR · Voices · 仅监听 127.0.0.1": "M3 · TTS · Gen · Music · ASR · Voices · Loopback only",
+  "用一段描述设计音色。": "Design a voice with a description.",
+  "中文": "Chinese",
+  "例如：三十岁左右的女声，温暖低沉，语速偏慢，像深夜电台主持人。": "For example: a woman in her thirties, warm and low, speaking slowly like a late-night radio host.",
+  "高级选项": "Advanced options",
+  "设计音色": "Designed voice",
+  "用 5–18 秒音频克隆一个声音。": "Clone a voice from 5–18 seconds of audio.",
+  "朗读并录制": "Read and record",
+  "在安静的环境中朗读以下段落，约需 10–15 秒。": "Read the following passage in a quiet environment for about 10–15 seconds.",
+  "请朗读": "Please read",
+  "开始录制": "Start recording",
+  "上传音频": "Upload audio",
+  "原始录音": "Original recording",
+  "无法开始录音，请检查麦克风权限。": "Unable to start recording. Check microphone permission.",
+  "录音至少需要 5 秒。": "Recording must be at least 5 seconds.",
+  "录音保存失败，请重试。": "Failed to save recording. Try again.",
+  "请选择或录制参考音频。": "Choose or record reference audio.",
+  "请填写音色名称。": "Enter a voice name.",
+  "请确认拥有此声音的权利并同意服务条款。": "Confirm that you own the rights to this voice and accept the terms.",
+  "参考音频必须小于 128 MB。": "Reference audio must be under 128 MB.",
+  "命名与授权确认": "Name and authorization",
+  "为你的声音命名，并确认你拥有克隆它的权利。": "Name your voice and confirm you have the right to clone it.",
+  "声音名称": "Voice name",
+  "我的声音": "My voice",
+  "为声音起一个易于识别的名称，之后可在声音库中快速找到它。": "Use a recognizable name so you can find it quickly in the voice library.",
+  "描述": "Description",
+  "例如：温暖、耐心的老师声音": "For example: warm, patient teacher voice",
+  "我确认拥有此声音的权利，并同意服务条款。": "I confirm I own the rights to this voice and accept the terms.",
+  "我确认当前为按量付费渠道，本次克隆可能产生真实费用。": "I understand this clone is pay-as-you-go and may incur real charges.",
+  "克隆声音，并同意服务条款": "Clone voice and accept terms",
+  "对比与测试": "Compare and test",
+  "对比原始录音与克隆效果，然后用自定义文本测试。": "Compare the original and cloned voice, then test with custom text.",
+  "已生成": "Generated",
+  "已生成 · 我的声音": "Generated · My voice",
+  "测试文本": "Test text",
+  "生成测试": "Generate test",
+  "生成测试语音失败。": "Failed to generate test speech.",
+};
+
+function defaultLocale(): Locale {
+  return navigator.language.toLowerCase().startsWith("zh") ? "zh" : "en";
+}
+
+function storedLocale(): Locale {
+  const override = new URLSearchParams(window.location.search).get("locale");
+  if (override === "en" || override === "zh") return override;
+  const value = localStorage.getItem("stepaudio.locale");
+  return value === "en" || value === "zh" ? value : defaultLocale();
+}
+
+function storedTheme(): Theme {
+  if (new URLSearchParams(window.location.search).get("theme") === "warm") return "warm";
+  return localStorage.getItem("stepaudio.theme") === "warm" ? "warm" : "dark";
+}
+
+export function PreferencesProvider({ children }: { children: ReactNode }) {
+  const [locale, setLocaleState] = useState<Locale>(storedLocale);
+  const [theme, setTheme] = useState<Theme>(storedTheme);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem("stepaudio.theme", theme);
+  }, [theme]);
+
+  useEffect(() => {
+    document.documentElement.lang = locale === "zh" ? "zh-CN" : "en";
+    localStorage.setItem("stepaudio.locale", locale);
+  }, [locale]);
+
+  const setLocale = useCallback((next: Locale) => setLocaleState(next), []);
+  const toggleTheme = useCallback(() => setTheme((current) => (current === "dark" ? "warm" : "dark")), []);
+  const t = useCallback((text: string) => (locale === "zh" ? text : dictionary[text] ?? text), [locale]);
+  const value = useMemo(() => ({ locale, theme, setLocale, toggleTheme, t }), [locale, theme, setLocale, toggleTheme, t]);
+
+  return <PreferencesContext.Provider value={value}>{children}</PreferencesContext.Provider>;
+}
+
+export function usePreferences(): PreferencesValue {
+  const value = useContext(PreferencesContext);
+  if (!value) throw new Error("PreferencesProvider is missing");
+  return value;
+}
