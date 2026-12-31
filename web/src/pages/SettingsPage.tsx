@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type { AuthSnapshot, PublicConfig, Voice } from "../../../src/shared/types";
-import { ApiError, saveSettings } from "../api";
+import { saveSettings } from "../api";
+import { ErrorMessage } from "../components/ErrorMessage";
 import { usePreferences } from "../preferences";
 
 function presetBaseUrl(route: PublicConfig["route"], region: PublicConfig["region"]): string {
@@ -27,7 +28,7 @@ export function SettingsPage({
   const [responseFormat, setResponseFormat] = useState(config.defaults.responseFormat);
   const [sampleRate, setSampleRate] = useState<number>(config.defaults.sampleRate);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
@@ -64,7 +65,7 @@ export function SettingsPage({
       setNotice("设置已保存，登录凭据继续复用 Step Code 登录态。");
       await onSaved();
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "保存失败。");
+      setError(caught);
     } finally {
       setBusy(false);
     }
@@ -151,7 +152,7 @@ export function SettingsPage({
             <p className="hint">{t("输出目录不能位于插件包内；所有音频先写临时文件，再以原子方式暴露。")}</p>
           </div>
 
-          {error ? <p className="message error">{error}</p> : null}
+          <ErrorMessage error={error} fallback="保存失败。" />
           {notice ? <p className="message notice">{notice}</p> : null}
           <button className="button primary" type="submit">{busy ? t("正在保存…") : t("保存设置")}</button>
         </fieldset>

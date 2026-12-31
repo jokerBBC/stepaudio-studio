@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { ArtifactMetadata, AuthSnapshot, MusicJob } from "../../../src/shared/types";
 import {
-  ApiError,
   loadArtifacts,
   loadMusicJobs,
   queryMusic,
   submitMusic,
 } from "../api";
 import { ArtifactPlayer, formatDate } from "../components/ArtifactPlayer";
+import { ErrorMessage } from "../components/ErrorMessage";
 import { usePreferences } from "../preferences";
 
 function JobStatus({ status }: { status: MusicJob["status"] }) {
@@ -42,7 +42,7 @@ export function MusicPage({
   const [jobs, setJobs] = useState<MusicJob[]>([]);
   const [activeJob, setActiveJob] = useState<MusicJob | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const lyricsRef = useRef<HTMLTextAreaElement>(null);
 
@@ -69,7 +69,7 @@ export function MusicPage({
   }
 
   useEffect(() => {
-    void refreshJobs().catch((caught) => setError(caught instanceof ApiError ? caught.message : "无法读取音乐任务。"));
+    void refreshJobs().catch((caught) => setError(caught));
   }, []);
 
   useEffect(() => {
@@ -87,7 +87,7 @@ export function MusicPage({
         }
       } catch (caught) {
         if (cancelled) return;
-        setError(caught instanceof ApiError ? caught.message : "音乐查询失败。");
+        setError(caught);
         const latestJobs = await loadMusicJobs().catch(() => []);
         if (!cancelled) {
           setJobs(latestJobs);
@@ -147,7 +147,7 @@ export function MusicPage({
       setJobs(await loadMusicJobs());
       if (result.warning) setNotice(result.warning);
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "音乐提交失败。");
+      setError(caught);
     } finally {
       setBusy(false);
     }
@@ -165,7 +165,7 @@ export function MusicPage({
         onGenerated(await loadArtifacts());
       }
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "音乐查询失败。");
+      setError(caught);
       await refreshJobs();
     } finally {
       setBusy(false);
@@ -231,7 +231,7 @@ export function MusicPage({
             </details>
 
             {paid ? <label className="check-field paid-confirm"><input type="checkbox" checked={confirmPaid} onChange={(event) => setConfirmPaid(event.target.checked)} />{t("我确认当前为按量付费渠道，本次音乐任务可能产生真实费用。")}</label> : null}
-            {error ? <p className="message error">{error}</p> : null}
+            <ErrorMessage error={error} fallback="音乐操作失败。" />
             {notice ? <p className="message notice">{notice}</p> : null}
             <button className="button primary" type="submit" disabled={busy || !auth.configured}>{busy ? t("正在提交…") : t("提交音乐任务")}</button>
           </fieldset>

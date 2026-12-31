@@ -22,6 +22,17 @@ interface PreferencesValue {
 const PreferencesContext = createContext<PreferencesValue | null>(null);
 
 const dictionary: Record<string, string> = {
+  "错误详情与处理建议": "Error details and suggested fixes",
+  "脱敏原因": "Sanitized reason",
+  "可能原因": "Possible causes",
+  "建议操作": "Suggested actions",
+  "建议等待": "Wait about",
+  "秒后重试": "seconds before retrying",
+  "上游类型": "Upstream type",
+  "请求 ID": "Request ID",
+  "是否可重试": "Retryable",
+  "是": "Yes",
+  "否": "No",
   "StepAudio 3 · 本地创作工作台": "StepAudio 3 · Local creative workbench",
   "语音合成": "Speech",
   "场景音频": "Scene Audio",

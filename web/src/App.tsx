@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { ArtifactMetadata, TranscriptRecord, Voice } from "../../src/shared/types";
 import {
-  ApiError,
   exchangeSession,
   loadArtifacts,
   loadStatus,
@@ -9,6 +8,7 @@ import {
   loadVoices,
   type StatusResponse,
 } from "./api";
+import { ErrorMessage } from "./components/ErrorMessage";
 import { TtsPage } from "./pages/TtsPage";
 import { GenPage } from "./pages/GenPage";
 import { MusicPage } from "./pages/MusicPage";
@@ -48,7 +48,7 @@ function initialLibraryView(): VoiceLibraryView {
 export default function App() {
   const { locale, theme, setLocale, toggleTheme, t } = usePreferences();
   const [phase, setPhase] = useState<Phase>("loading");
-  const [fatal, setFatal] = useState<string | null>(null);
+  const [fatal, setFatal] = useState<unknown>(null);
   const [status, setStatus] = useState<StatusResponse | null>(null);
   const [voices, setVoices] = useState<Voice[]>([]);
   const [artifacts, setArtifacts] = useState<ArtifactMetadata[]>([]);
@@ -78,11 +78,7 @@ export default function App() {
       setTranscripts(nextTranscripts);
       setPhase("ready");
     } catch (error) {
-      setFatal(
-        error instanceof ApiError
-          ? error.message
-          : "无法连接本地工作台。请通过 workbench_open 返回的链接重新打开。",
-      );
+      setFatal(error);
       setPhase("error");
     }
   }, []);
@@ -132,7 +128,7 @@ export default function App() {
       <main className="boot-screen">
         <div className="brand-mark">S</div>
         <h1>StepAudio Studio</h1>
-        <p className="message error">{fatal}</p>
+        <ErrorMessage error={fatal} fallback="无法连接本地工作台。请通过 workbench_open 返回的链接重新打开。" />
         <p className="muted">请使用 MCP 工具 workbench_open 返回的本机 URL；不要分享含票据的链接。</p>
         <button className="button primary" type="button" onClick={() => void bootstrap()}>重试</button>
       </main>

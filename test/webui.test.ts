@@ -234,7 +234,14 @@ describe("WebUI security and API", () => {
       payload: { text: "a".repeat(1001) },
     });
     expect(response.statusCode).toBe(400);
-    expect(response.json()).toMatchObject({ error: { code: "INVALID_INPUT" } });
+    expect(response.json()).toMatchObject({
+      error: {
+        code: "INVALID_INPUT",
+        reason: expect.any(String),
+        possible_causes: expect.any(Array),
+        solutions: expect.any(Array),
+      },
+    });
   });
 
   it("serves the static shell with a restrictive CSP", async () => {

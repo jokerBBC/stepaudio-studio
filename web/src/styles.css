@@ -126,6 +126,11 @@ select { cursor: pointer; }
 .message.error { color: #ffb3b9; background: rgba(255, 125, 134, 0.08); border: 1px solid rgba(255, 125, 134, 0.2); }
 .message.notice { color: #b9d9ff; background: rgba(94, 160, 255, 0.08); border: 1px solid rgba(94, 160, 255, 0.18); }
 .message.warning { color: #f2ce92; background: rgba(242, 188, 102, 0.08); border: 1px solid rgba(242, 188, 102, 0.2); }
+.message p { margin: 0 0 8px; }
+.message p:last-child { margin-bottom: 0; }
+.message details { margin-top: 8px; border-top: 1px solid currentColor; padding-top: 8px; }
+.message summary { cursor: pointer; opacity: 0.86; }
+.message code { overflow-wrap: anywhere; }
 
 .panel-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
 .panel-title h2 { margin: 0; font-size: 15px; }

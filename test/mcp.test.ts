@@ -49,7 +49,15 @@ describe("MCP handshake and M3 tools", () => {
       arguments: { text: "你好", candidate_count: 1 },
     });
     expect(result.isError).toBe(true);
-    expect(result.structuredContent).toMatchObject({ error: { code: "AUTH_REQUIRED" } });
+    expect(result.structuredContent).toMatchObject({
+      error: {
+        code: "AUTH_REQUIRED",
+        retryable: false,
+        possible_causes: expect.any(Array),
+        solutions: expect.any(Array),
+      },
+    });
+    expect(JSON.stringify(result.structuredContent)).not.toContain("mcp-host-secret");
   });
 
   it("reports host authentication as configured without exposing the key", async () => {

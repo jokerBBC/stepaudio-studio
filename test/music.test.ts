@@ -8,6 +8,7 @@ import { Studio } from "../src/core/studio.js";
 interface MockResponse {
   status: number;
   body: unknown;
+  headers?: Record<string, string>;
 }
 
 describe("Music async tasks", () => {
@@ -31,7 +32,7 @@ describe("Music async tasks", () => {
         authorization: request.headers.authorization,
       });
       const next = responses.shift() ?? { status: 500, body: { error: { type: "server_error" } } };
-      response.writeHead(next.status, { "content-type": "application/json" });
+      response.writeHead(next.status, { "content-type": "application/json", ...(next.headers ?? {}) });
       response.end(JSON.stringify(next.body));
     });
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -156,6 +157,23 @@ describe("Music async tasks", () => {
     responses.push({ status: 200, body: { task_id: "task-music-paid" } });
     await studio.submitMusic({ caption: "付费测试", confirm_paid_api: true });
     expect(requests[0]?.url).toBe("/v1/audio/music/submit");
+  });
+
+  it("keeps request id and retry guidance on submit failures", async () => {
+    responses.push({
+      status: 429,
+      headers: { "x-request-id": "req-music-429", "retry-after": "15" },
+      body: { error: { type: "rate_limit_exceeded", message: "music-host-secret" } },
+    });
+    const studio = await createStudio();
+
+    await expect(studio.submitMusic({ caption: "限流测试" })).rejects.toMatchObject({
+      code: "UPSTREAM_RATE_LIMIT",
+      requestId: "req-music-429",
+      retryAfterSeconds: 15,
+      upstreamCode: "rate_limit_exceeded",
+    });
+    expect(studio.listMusicJobs()).toHaveLength(0);
   });
 
   it("does not invent a task when submit omits task_id", async () => {

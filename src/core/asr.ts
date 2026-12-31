@@ -1,7 +1,8 @@
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { StudioError } from "./errors.js";
-import { errorType, mapHttpError } from "./client.js";
+import { errorType, mapHttpError, upstreamUnavailable } from "./client.js";
+import { retryAfterSeconds, safeRequestId, safeUpstreamCode } from "./errors.js";
 import { requireApiKey, type ConfigStore, type CredentialStore } from "./config.js";
 import type { TranscriptStore } from "./transcripts.js";
 import type { AsrModel, AsrSegment, TranscriptRecord } from "../shared/types.js";
@@ -180,11 +181,15 @@ export class AsrClient {
         body: JSON.stringify(body),
         signal: controller.signal,
       });
+      const requestId = safeRequestId(response.headers.get("x-request-id"));
       if (!response.ok) {
-        throw mapHttpError(response.status, errorType(await response.text().catch(() => "")), snapshot.authMode);
+        throw mapHttpError(response.status, errorType(await response.text().catch(() => "")), snapshot.authMode, {
+          requestId,
+          retryAfterSeconds: retryAfterSeconds(response.headers.get("retry-after")),
+        });
       }
       if (!(response.headers.get("content-type") ?? "").includes("text/event-stream")) {
-        throw new StudioError("UPSTREAM_INVALID_RESPONSE", "ASR 未返回 SSE 流。");
+        throw new StudioError("UPSTREAM_INVALID_RESPONSE", "ASR 未返回 SSE 流。", { requestId });
       }
       let finalText = "";
       let deltaText = "";
@@ -204,9 +209,18 @@ export class AsrClient {
         if (type === "error") {
           const error = asRecord(event["error"]);
           const rawType = error?.["type"] ?? event["error_type"];
-          const safeType = typeof rawType === "string" && /^[a-z0-9_.-]{1,80}$/i.test(rawType) ? rawType : undefined;
-          throw new StudioError("UPSTREAM_BAD_REQUEST", "语音识别失败。", {
-            ...(safeType ? { details: { type: safeType } } : {}),
+          const safeType = safeUpstreamCode(rawType);
+          const eventRequestId = safeRequestId(event["request_id"] ?? event["requestId"] ?? requestId);
+          const code = safeType === "rate_limit_exceeded"
+            ? "UPSTREAM_RATE_LIMIT"
+            : safeType === "insufficient_quota"
+              ? "UPSTREAM_QUOTA"
+              : "UPSTREAM_BAD_REQUEST";
+          throw new StudioError(code, safeType === "rate_limit_exceeded" ? "语音识别请求被限流，请稍后重试。" : "语音识别失败。", {
+            retryable: code === "UPSTREAM_RATE_LIMIT",
+            reason: safeType ? `ASR stream error (${safeType})` : "ASR stream error",
+            upstreamCode: safeType,
+            requestId: eventRequestId,
           });
         }
         if (type === "transcript.text.delta") {
@@ -241,7 +255,7 @@ export class AsrClient {
           signal?.aborted ? "转写已取消；取消本地等待不保证上游不计费。" : "语音识别超时。",
         );
       }
-      throw new StudioError("UPSTREAM_UNAVAILABLE", "无法连接 StepAudio ASR 服务。", { cause: error });
+      throw upstreamUnavailable("无法连接 StepAudio ASR 服务，请检查网络后重试。", error);
     } finally {
       clearTimeout(timer);
       signal?.removeEventListener("abort", onAbort);

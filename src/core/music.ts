@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { StudioError } from "./errors.js";
-import { errorType, mapHttpError } from "./client.js";
+import { StudioError, retryAfterSeconds, safeRequestId } from "./errors.js";
+import { errorType, mapHttpError, upstreamUnavailable } from "./client.js";
 import { requireApiKey, type ArtifactStore, type ConfigStore, type CredentialStore } from "./config.js";
 import type { JobStore } from "./jobs.js";
 import { saveAudioArtifact } from "./artifacts.js";
@@ -109,8 +109,12 @@ export class MusicClient {
         body: JSON.stringify(body),
         signal: controller.signal,
       });
+      const requestId = safeRequestId(response.headers.get("x-request-id"));
       if (!response.ok) {
-        throw mapHttpError(response.status, errorType(await response.text().catch(() => "")), snapshot.authMode);
+        throw mapHttpError(response.status, errorType(await response.text().catch(() => "")), snapshot.authMode, {
+          requestId,
+          retryAfterSeconds: retryAfterSeconds(response.headers.get("retry-after")),
+        });
       }
       const parsed = asRecord(await response.json().catch(() => undefined));
       const data = asRecord(parsed?.["data"]);
@@ -119,6 +123,7 @@ export class MusicClient {
         throw new StudioError(
           "UPSTREAM_INVALID_RESPONSE",
           "音乐提交响应缺少 task_id；结果可能不明，请不要盲目重复提交。",
+          { requestId },
         );
       }
       const now = new Date().toISOString();
@@ -148,9 +153,10 @@ export class MusicClient {
         throw new StudioError(
           "UPSTREAM_UNAVAILABLE",
           "音乐提交超时或连接中断；上游可能已受理但没有返回 task_id，请不要盲目重复提交。",
+          { reason: "request timeout or connection aborted" },
         );
       }
-      throw new StudioError("UPSTREAM_UNAVAILABLE", "无法连接 StepAudio Music 服务。", { cause: error });
+      throw upstreamUnavailable("无法连接 StepAudio Music 服务，请检查网络后重试。", error);
     } finally {
       clearTimeout(timer);
     }
@@ -193,8 +199,12 @@ export class MusicClient {
         body: JSON.stringify({ task_id: job.taskId }),
         signal: controller.signal,
       });
+      const requestId = safeRequestId(response.headers.get("x-request-id"));
       if (!response.ok) {
-        throw mapHttpError(response.status, errorType(await response.text().catch(() => "")), snapshot.authMode);
+        throw mapHttpError(response.status, errorType(await response.text().catch(() => "")), snapshot.authMode, {
+          requestId,
+          retryAfterSeconds: retryAfterSeconds(response.headers.get("retry-after")),
+        });
       }
       const parsed = asRecord(await response.json().catch(() => undefined));
       const data = asRecord(parsed?.["data"]);
@@ -210,6 +220,8 @@ export class MusicClient {
         });
         throw new StudioError("TASK_FAILED", failed.error ?? "音乐任务失败。", {
           details: { jobId: job.id, ...(stage ? { stage } : {}) },
+          reason: stage ? `music task failed at ${stage}` : "music task failed",
+          requestId,
         });
       }
       if (status === "PENDING" || status === "RUNNING") {
@@ -217,11 +229,11 @@ export class MusicClient {
         return { job: updated, pollAfterSeconds: 5 };
       }
       if (status !== "SUCCESS") {
-        throw new StudioError("UPSTREAM_INVALID_RESPONSE", "音乐查询响应状态无效。");
+        throw new StudioError("UPSTREAM_INVALID_RESPONSE", "音乐查询响应状态无效。", { requestId });
       }
       const audio = payload?.["audio"];
       if (typeof audio !== "string" || audio.length === 0 || audio.length > 140_000_000) {
-        throw new StudioError("UPSTREAM_INVALID_RESPONSE", "音乐成功响应缺少有效音频。");
+        throw new StudioError("UPSTREAM_INVALID_RESPONSE", "音乐成功响应缺少有效音频。", { requestId });
       }
       const bytes = Buffer.from(audio, "base64");
       if (bytes.byteLength === 0 || bytes.byteLength > 100 * 1024 * 1024) {
@@ -255,9 +267,11 @@ export class MusicClient {
     } catch (error) {
       if (error instanceof StudioError) throw error;
       if (controller.signal.aborted) {
-        throw new StudioError("UPSTREAM_UNAVAILABLE", "音乐查询超时；任务仍保留，可稍后继续查询。");
+        throw new StudioError("UPSTREAM_UNAVAILABLE", "音乐查询超时；任务仍保留，可稍后继续查询。", {
+          reason: "request timeout or connection aborted",
+        });
       }
-      throw new StudioError("UPSTREAM_UNAVAILABLE", "无法连接 StepAudio Music 服务。", { cause: error });
+      throw upstreamUnavailable("无法连接 StepAudio Music 服务，请检查网络后重试。", error);
     } finally {
       clearTimeout(timer);
     }

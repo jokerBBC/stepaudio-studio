@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Studio } from "../src/core/studio.js";
-import { StudioError } from "../src/core/errors.js";
+import { StudioError, studioErrorPayload } from "../src/core/errors.js";
 import { normalizeBaseUrl } from "../src/core/fs-utils.js";
 
 interface CapturedRequest {
@@ -24,6 +24,7 @@ describe("M1 core", () => {
   let responseStatus: number;
   let responseBody: Buffer;
   let responseContentType: string;
+  let responseHeaders: Record<string, string>;
 
   beforeEach(async () => {
     root = await mkdtemp(path.join(tmpdir(), "stepaudio-studio-test-"));
@@ -31,6 +32,7 @@ describe("M1 core", () => {
     responseStatus = 200;
     responseBody = audioBytes;
     responseContentType = "audio/mpeg";
+    responseHeaders = {};
     server = createServer(async (request, response) => {
       const chunks: Buffer[] = [];
       for await (const chunk of request) chunks.push(Buffer.from(chunk));
@@ -44,6 +46,7 @@ describe("M1 core", () => {
       response.writeHead(responseStatus, {
         "content-type": responseContentType,
         "x-request-id": "req-mock-123",
+        ...responseHeaders,
       });
       response.end(responseBody);
     });
@@ -244,6 +247,36 @@ describe("M1 core", () => {
       await studio.synthesize({ text: "你好" });
     } catch (error) {
       expect(String(error)).not.toContain("host-secret");
+    }
+  });
+
+  it("preserves safe upstream details and retry guidance without leaking the raw response", async () => {
+    responseStatus = 429;
+    responseBody = Buffer.from(JSON.stringify({
+      error: { type: "rate_limit_exceeded", message: "host-secret raw upstream detail" },
+    }));
+    responseContentType = "application/json";
+    responseHeaders = { "retry-after": "9" };
+    const studio = await createStudio();
+
+    try {
+      await studio.synthesize({ text: "你好" });
+      throw new Error("expected rate limit failure");
+    } catch (error) {
+      expect(error).toBeInstanceOf(StudioError);
+      const normalized = error as StudioError;
+      expect(normalized).toMatchObject({
+        code: "UPSTREAM_RATE_LIMIT",
+        retryable: true,
+        requestId: "req-mock-123",
+        retryAfterSeconds: 9,
+        upstreamCode: "rate_limit_exceeded",
+      });
+      const payload = studioErrorPayload(normalized);
+      expect(payload.reason).toContain("HTTP 429");
+      expect(payload.solutions).toContain("等待 9 秒后重试");
+      expect(JSON.stringify(payload)).not.toContain("host-secret");
+      expect(JSON.stringify(payload)).not.toContain("raw upstream detail");
     }
   });
 

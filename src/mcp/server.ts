@@ -1,5 +1,5 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { asStudioError, StudioError } from "../core/errors.js";
+import { asStudioError, studioErrorPayload, StudioError } from "../core/errors.js";
 import type { Studio } from "../core/studio.js";
 import {
   asrFileSchema,
@@ -31,29 +31,16 @@ function jsonResult(value: Record<string, unknown>) {
 
 function errorResult(error: unknown) {
   const normalized = asStudioError(error);
+  const payload = studioErrorPayload(normalized);
   return {
     isError: true,
     content: [
       {
         type: "text" as const,
-        text: JSON.stringify({
-          error: {
-            code: normalized.code,
-            message: normalized.message,
-            ...(normalized.status !== undefined ? { status: normalized.status } : {}),
-            retryable: normalized.retryable,
-          },
-        }),
+        text: JSON.stringify({ error: payload }),
       },
     ],
-    structuredContent: {
-      error: {
-        code: normalized.code,
-        message: normalized.message,
-        ...(normalized.status !== undefined ? { status: normalized.status } : {}),
-        retryable: normalized.retryable,
-      },
-    },
+    structuredContent: { error: payload },
   };
 }
 

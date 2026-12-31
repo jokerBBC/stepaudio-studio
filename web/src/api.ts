@@ -6,17 +6,44 @@ import type {
   PublicConfig,
   TranscriptRecord,
   Voice,
-} from "../../src/shared/types";
+} from "../../src/shared/types.js";
 
 export class ApiError extends Error {
   readonly code: string;
   readonly status: number;
+  readonly retryable: boolean;
+  readonly reason: string | undefined;
+  readonly possibleCauses: string[];
+  readonly solutions: string[];
+  readonly upstreamCode: string | undefined;
+  readonly requestId: string | undefined;
+  readonly retryAfterSeconds: number | undefined;
 
-  constructor(message: string, code: string, status: number) {
+  constructor(
+    message: string,
+    code: string,
+    status: number,
+    details: {
+      retryable?: boolean | undefined;
+      reason?: string | undefined;
+      possibleCauses?: string[] | undefined;
+      solutions?: string[] | undefined;
+      upstreamCode?: string | undefined;
+      requestId?: string | undefined;
+      retryAfterSeconds?: number | undefined;
+    } = {},
+  ) {
     super(message);
     this.name = "ApiError";
     this.code = code;
     this.status = status;
+    this.retryable = details.retryable ?? false;
+    this.reason = details.reason;
+    this.possibleCauses = details.possibleCauses ?? [];
+    this.solutions = details.solutions ?? [];
+    this.upstreamCode = details.upstreamCode;
+    this.requestId = details.requestId;
+    this.retryAfterSeconds = details.retryAfterSeconds;
   }
 }
 
@@ -30,12 +57,38 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   });
   if (!response.ok) {
     const payload = (await response.json().catch(() => undefined)) as
-      | { error?: { message?: string; code?: string } }
+      | {
+          error?: {
+            message?: string;
+            code?: string;
+            retryable?: boolean;
+            reason?: string;
+            possible_causes?: string[];
+            solutions?: string[];
+            upstream_code?: string;
+            request_id?: string;
+            retry_after_seconds?: number;
+          };
+        }
       | undefined;
+    const error = payload?.error;
     throw new ApiError(
-      payload?.error?.message ?? `请求失败（HTTP ${response.status}）`,
-      payload?.error?.code ?? "INTERNAL",
+      error?.message ?? `请求失败（HTTP ${response.status}）`,
+      error?.code ?? "INTERNAL",
       response.status,
+      {
+        retryable: error?.retryable,
+        reason: error?.reason,
+        possibleCauses: Array.isArray(error?.possible_causes)
+          ? error.possible_causes.filter((item): item is string => typeof item === "string")
+          : [],
+        solutions: Array.isArray(error?.solutions)
+          ? error.solutions.filter((item): item is string => typeof item === "string")
+          : [],
+        upstreamCode: error?.upstream_code,
+        requestId: error?.request_id,
+        retryAfterSeconds: error?.retry_after_seconds,
+      },
     );
   }
   return (await response.json()) as T;
