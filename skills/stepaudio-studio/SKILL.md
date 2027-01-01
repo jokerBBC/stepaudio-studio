@@ -97,6 +97,8 @@ description: 使用 StepAudio Studio 生成 TTS、场景音频、音乐、语音
 ## 认证与费用
 
 - 默认 `host_login`：使用宿主注入的 `STEPFUN_API_KEY`。Step Plan 使用 `/step_plan/v1/...`，按量付费使用 `/v1/...`。
+- 区域默认 `auto`：优先从宿主注入的 `STEPFUN_API_BASE_URL` 识别账号所属区域；没有可靠提示时按国内兼容处理并提示用户手动确认。
+- 同一个账号的 Step Plan 与 API 调用复用该账号所属区域的 Key；国内与海外账号的 Key 不通用。
 - 未检测到登录态时，直接返回清晰错误，不发起上游请求。
 - 401 通常表示宿主凭据快照过期；提示用户重载会话或重启 Step Code。
 - 国内与海外 URL 由区域和渠道自动选择：`api.stepfun.com` 或 `api.stepfun.ai`。

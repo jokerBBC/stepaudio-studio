@@ -1,6 +1,6 @@
 {
   "name": "stepaudio-studio",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "private": true,
   "description": "Step Code desktop plugin for StepAudio 3 TTS and a local creative workbench.",
   "type": "module",
@@ -14,8 +14,10 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p web/tsconfig.json",
     "test": "vitest run",
     "test:watch": "vitest",
+    "preview:ui": "node scripts/preview-ui.mjs",
     "smoke:mcp": "node scripts/smoke-mcp.mjs",
     "smoke:webui": "node scripts/smoke-webui.mjs",
+    "smoke:preview": "node scripts/smoke-preview.mjs",
     "package": "python scripts/package.py",
     "verify:package": "python scripts/verify-package.py"
   },

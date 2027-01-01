@@ -8,7 +8,7 @@ StepAudio Studio 是一个可导入 Step Code 桌面端的独立插件。M3 提�
 - 无头 MCP 工具：TTS、Gen、Music 提交/查询、ASR、音色设计/克隆、音色目录和工作台管理。
 - 本地 WebUI：语音合成、场景音频、音乐创作、语音识别、音色库、声音设计、声音克隆、播放下载、历史与设置。
 - 暖色主题、中英双语、历史分类筛选、歌词结构标签快捷插入。
-- 默认复用 Step Code 登录态；Step Plan 与按量付费复用同一个 Key，但必须显式切换渠道。
+- 默认复用 Step Code 登录态并自动识别账号区域；同一账号的 Step Plan 与按量付费复用该区域 Key，但必须显式切换渠道。
 - 音频原子写入、元数据 sidecar、音乐任务持久化、转写记录、路径包含关系校验和密钥不回传。
 
 > M3 不包含 Chat、Realtime、`music_cover` 或 `vocal_to_music`。音色设计正式创建 API 尚未公开，当前支持设计试听与绑定官方音色 ID。
@@ -34,17 +34,21 @@ npm run package
 npm run verify:package
 ```
 
-`npm run package` 会在 `releases/` 目录生成 `stepaudio-studio-0.3.3.zip`。ZIP 只包含运行所需文件，不包含源码、测试、`node_modules`、`.env`、缓存、凭据或生成音频。
+`npm run package` 会在 `releases/` 目录生成 `stepaudio-studio-0.3.4.zip`。ZIP 只包含运行所需文件，不包含源码、测试、`node_modules`、`.env`、缓存、凭据或生成音频。
 
 打包脚本使用 Python 3 标准库；插件运行本身不需要 Python。
 `verify:package` 会把 ZIP 解压到干净临时目录，并在没有 `node_modules` 的发布产物上重新运行 MCP 与 WebUI 冒烟测试。
 
 GitHub Actions 会在 Ubuntu 和 Windows 上使用 Node.js 20 和 26 自动运行依赖审计、类型检查、测试、构建、MCP/WebUI 冒烟与干净包验证。macOS 兼容性检查仅通过 `macOS Compatibility` 工作流手动触发，用于 Node.js、关键依赖大版本升级或正式发布前验证。Secret Scan 工作流使用 gitleaks 扫描完整 Git 历史，并拒绝跟踪依赖、构建产物、ZIP、`.env`、凭据文件和日志。Dependabot 每周检查 npm 依赖与 GitHub Actions 更新；CI 与 Secret Scan 都会取消同一分支上过期的重复运行。
 
+## UI 快速预览
+
+调整 WebUI、翻译或主题时，可双击 `StepAudio UI Preview` 快捷方式，或运行 `npm run preview:ui`。预览服务使用 Mock API，不调用真实模型，也不需要重新安装插件。详见 [UI 快速预览](docs/ui-preview.md)。
+
 ## 本地导入 Step Code
 
 1. 打开 Step Code 桌面端 →「插件」→「新建/导入插件」。
-2. 选择 `releases/stepaudio-studio-0.3.3.zip`，确认来源和权限。
+2. 选择 `releases/stepaudio-studio-0.3.4.zip`，确认来源和权限。
 3. 重启 Step Code，使 MCP 服务重新加载。
 4. 在 `/mcp` 中确认 `stepaudio-studio` 已连接。
 5. 新建对话，选择 `stepaudio-studio` Skill。
@@ -75,7 +79,8 @@ GitHub Actions 会在 Ubuntu 和 Windows 上使用 Node.js 20 和 26 自动运�
 
 - 插件 manifest 不声明 `STEPFUN_API_KEY`，以便宿主注入已登录凭据。
 - `host_login` 只读取宿主注入的 `STEPFUN_API_KEY`。
-- Step Plan 与按量付费使用同一个登录 Key，只是 Base URL 和计费渠道不同。
+- 同一个账号的 Step Plan 与 API 调用复用该账号所属区域的 Key，但计费路径不同；国内与海外账号的 Key 不通用。
+- 新配置的区域默认使用 `auto`：Step Code v1.1.5+ 注入 `STEPFUN_API_BASE_URL` 时，插件据此识别国内或海外；也可手动固定区域。已有配置会保留原区域，可在设置中切换为自动。
 - 国内与海外 URL 自动选择：
   - 国内 Step Plan：`https://api.stepfun.com/step_plan/v1`
   - 国内按量付费：`https://api.stepfun.com/v1`
@@ -83,6 +88,7 @@ GitHub Actions 会在 Ubuntu 和 Windows 上使用 Node.js 20 和 26 自动运�
   - 海外按量付费：`https://api.stepfun.ai/v1`
 - 不直接读取、修改或刷新 `~/.stepcode/auth.json`。
 - 宿主注入的是启动时快照；401 时请重载会话或重启 Step Code。
+- 若宿主未提供区域提示，插件按国内兼容处理，并在工作台状态中标记为回退；此时应手动选择正确区域。
 
 ### 独立 API（其他 MCP 客户端）
 
@@ -182,6 +188,7 @@ artifacts/
 - `STEPAUDIO_CONFIG_PATH`：配置文件路径；设置后配置目录为其所在目录。
 - `STEPAUDIO_API_KEY`：独立 API 模式备用密钥来源。
 - `STEPFUN_API_KEY`：宿主登录态默认来源；独立 API 模式也可作为备用来源。
+- `STEPFUN_API_BASE_URL`：Step Code 宿主注入的账号区域提示；插件只读取其官方 Host 来判断国内或海外，不把它当作音频 API Base URL。
 
 API Key 不会进入前端 bundle、日志、工具结果或错误信息。输出目录不能位于插件包内。
 

@@ -12,7 +12,8 @@ export type SampleRate = (typeof SAMPLE_RATES)[number];
 export type TextNormalization = (typeof TEXT_NORMALIZATIONS)[number];
 export type AuthMode = "host_login" | "independent_api";
 export type Route = "step_plan" | "pay_as_you_go";
-export type Region = "domestic" | "overseas";
+export type Region = "auto" | "domestic" | "overseas";
+export type ResolvedRegion = "domestic" | "overseas";
 export type ArtifactKind = "tts" | "gen" | "music";
 export type AudioModel = typeof TTS_MODEL | typeof GEN_MODEL | typeof MUSIC_MODEL;
 export type MusicStatus = "PENDING" | "RUNNING" | "SUCCESS" | "FAILED";
@@ -132,7 +133,7 @@ export interface MusicJob {
   model: typeof MUSIC_MODEL;
   route: Route;
   authMode: AuthMode;
-  region: Region;
+  region: ResolvedRegion;
   baseUrl: string;
   fingerprint: string;
   caption: string;
@@ -167,7 +168,7 @@ export interface TranscriptRecord {
   bytes: number;
   route: Route;
   authMode: AuthMode;
-  region: Region;
+  region: ResolvedRegion;
   createdAt: string;
 }
 
@@ -180,7 +181,7 @@ export interface ArtifactMetadata {
   kind?: ArtifactKind;
   route: Route;
   authMode: AuthMode;
-  region?: Region;
+  region?: ResolvedRegion;
   requestId?: string;
   createdAt: string;
   voice?: string;
@@ -209,7 +210,9 @@ export interface AuthSnapshot {
   configured: boolean;
   authMode: AuthMode;
   route: Route;
-  region: Region;
+  configuredRegion: Region;
+  region: ResolvedRegion;
+  regionSource: "host" | "config" | "manual" | "fallback";
   baseUrl: string;
   source: "host" | "independent" | "none";
 }
