@@ -1,8 +1,15 @@
-import { mkdir, readFile, realpath, stat } from "node:fs/promises";
+import { readFile, realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 import { StudioError } from "./errors.js";
-import { atomicWriteFile, atomicWriteJson, isPathInside } from "./fs-utils.js";
+import {
+  atomicWriteFile,
+  atomicWriteJson,
+  assertOutsidePlugin,
+  ensureSafeDirectory,
+  isPathInside,
+  quarantineInvalidFile,
+} from "./fs-utils.js";
 
 const previewSchema = z
   .object({
@@ -35,18 +42,17 @@ export class VoicePreviewStore {
     try {
       raw = await readFile(this.#manifestPath, "utf8");
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-        this.#entries = new Map();
-        return;
-      }
-      throw new StudioError("INVALID_CONFIG", "无法读取音色试听清单。", { cause: error });
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") await quarantineInvalidFile(this.#manifestPath);
+      this.#entries = new Map();
+      return;
     }
     try {
       const parsed = manifestSchema.safeParse(JSON.parse(raw));
       if (!parsed.success) throw new Error("invalid preview manifest");
       this.#entries = new Map(Object.entries(parsed.data));
     } catch (error) {
-      throw new StudioError("INVALID_CONFIG", "音色试听清单格式无效。", { cause: error });
+      await quarantineInvalidFile(this.#manifestPath);
+      this.#entries = new Map();
     }
   }
 
@@ -62,9 +68,13 @@ export class VoicePreviewStore {
     if (!/^[a-zA-Z0-9_-]{1,200}$/.test(voiceId)) {
       throw new StudioError("INVALID_INPUT", "音色 ID 无效。");
     }
-    await mkdir(this.#directory, { recursive: true });
+    const canonicalDirectory = await ensureSafeDirectory(this.#directory);
+    const canonicalHome = await realpath(this.#home);
+    if (!isPathInside(canonicalHome, canonicalDirectory)) {
+      throw new StudioError("PATH_NOT_ALLOWED", "试听目录不能通过符号链接逃逸。");
+    }
     const filename = `${voiceId}.${extension}`;
-    const target = path.join(this.#directory, filename);
+    const target = path.join(canonicalDirectory, filename);
     await atomicWriteFile(target, bytes, 0o600);
     const mimeType =
       extension === "mp3"
@@ -77,14 +87,35 @@ export class VoicePreviewStore {
               ? "audio/ogg"
               : "audio/pcm";
     this.#entries.set(voiceId, { file: filename, mimeType });
-    await atomicWriteJson(this.#manifestPath, Object.fromEntries(this.#entries), 0o600);
+    await atomicWriteJson(path.join(canonicalDirectory, "manifest.json"), Object.fromEntries(this.#entries), 0o600);
   }
 
   async remove(voiceId: string): Promise<void> {
     const entry = this.#entries.get(voiceId);
     if (!entry) return;
+    if (path.basename(entry.file) !== entry.file || entry.file.includes("\\")) {
+      throw new StudioError("PATH_NOT_ALLOWED", "试听文件路径无效。");
+    }
+    const [canonicalHome, canonicalDirectory] = await Promise.all([
+      realpath(this.#home),
+      realpath(this.#directory),
+    ]);
+    assertOutsidePlugin(canonicalDirectory);
+    if (!isPathInside(canonicalHome, canonicalDirectory)) {
+      throw new StudioError("PATH_NOT_ALLOWED", "试听目录不能通过符号链接逃逸。");
+    }
     const target = path.join(this.#directory, entry.file);
-    await import("node:fs/promises").then(({ unlink }) => unlink(target).catch(() => undefined));
+    const resolved = path.resolve(canonicalDirectory, entry.file);
+    if (!isPathInside(canonicalDirectory, resolved)) {
+      throw new StudioError("PATH_NOT_ALLOWED", "试听文件路径无效。");
+    }
+    const canonicalFile = await realpath(resolved).catch(() => resolved);
+    if (!isPathInside(canonicalDirectory, canonicalFile)) {
+      throw new StudioError("PATH_NOT_ALLOWED", "试听文件路径无效。");
+    }
+    await import("node:fs/promises").then(({ unlink }) => unlink(canonicalFile).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== "ENOENT") throw error;
+    }));
     this.#entries.delete(voiceId);
     await atomicWriteJson(this.#manifestPath, Object.fromEntries(this.#entries), 0o600);
   }
@@ -97,8 +128,14 @@ export class VoicePreviewStore {
     }
     let canonicalDirectory: string;
     try {
+      const canonicalHome = await realpath(this.#home);
       canonicalDirectory = await realpath(this.#directory);
+      assertOutsidePlugin(canonicalDirectory);
+      if (!isPathInside(canonicalHome, canonicalDirectory)) {
+        throw new StudioError("PATH_NOT_ALLOWED", "试听目录不能通过符号链接逃逸。");
+      }
     } catch (error) {
+      if (error instanceof StudioError) throw error;
       throw new StudioError("ARTIFACT_NOT_FOUND", "试听目录不存在。", { cause: error });
     }
     const target = path.resolve(canonicalDirectory, entry.file);

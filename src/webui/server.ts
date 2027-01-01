@@ -211,9 +211,15 @@ export function createWorkbenchApp(options: {
     };
   });
 
-  app.post("/api/music/submit", async (request) => options.studio.submitMusic(request.body));
+  app.post("/api/music/submit", async (request) => {
+    const result = await options.studio.submitMusic(request.body);
+    return { ...result, job: options.studio.toPublicMusicJob(result.job) };
+  });
 
-  app.post("/api/music/query", async (request) => options.studio.queryMusic(request.body));
+  app.post("/api/music/query", async (request) => {
+    const result = await options.studio.queryMusic(request.body);
+    return { ...result, job: options.studio.toPublicMusicJob(result.job) };
+  });
 
   app.get("/api/music/jobs", async () => ({ jobs: options.studio.listMusicJobs() }));
 
@@ -258,6 +264,7 @@ export function createWorkbenchApp(options: {
     const outputDir = await realpath(options.studio.config.get().outputDir);
     if (!isPathInside(outputDir, filePath)) throw new StudioError("PATH_NOT_ALLOWED", "音频路径无效。");
     const info = await stat(filePath);
+    if (!info.isFile()) throw new StudioError("ARTIFACT_NOT_FOUND", "音频文件不存在。");
     const filename = path.basename(filePath);
     reply.header("Content-Type", artifact.mimeType);
     reply.header("Content-Length", info.size);

@@ -16,7 +16,7 @@ export type Region = "auto" | "domestic" | "overseas";
 export type ResolvedRegion = "domestic" | "overseas";
 export type ArtifactKind = "tts" | "gen" | "music";
 export type AudioModel = typeof TTS_MODEL | typeof GEN_MODEL | typeof MUSIC_MODEL;
-export type MusicStatus = "PENDING" | "RUNNING" | "SUCCESS" | "FAILED";
+export type MusicStatus = "PENDING" | "RUNNING" | "SUCCESS" | "FAILED" | "UNKNOWN";
 export type AsrModel = (typeof ASR_MODELS)[number];
 export type VoiceSource = "builtin" | "designed" | "cloned";
 
@@ -128,13 +128,14 @@ export interface MusicInput {
 
 export interface MusicJob {
   id: string;
-  taskId: string;
+  taskId?: string;
   status: MusicStatus;
   model: typeof MUSIC_MODEL;
   route: Route;
   authMode: AuthMode;
   region: ResolvedRegion;
   baseUrl: string;
+  accountId?: string;
   fingerprint: string;
   caption: string;
   lyrics?: string;
@@ -150,6 +151,8 @@ export interface MusicJob {
   failureStage?: string;
   error?: string;
 }
+
+export type PublicMusicJob = Omit<MusicJob, "accountId" | "fingerprint">;
 
 export interface AsrSegment {
   text: string;

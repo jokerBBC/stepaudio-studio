@@ -9,6 +9,7 @@ interface MockResponse {
   status: number;
   body: unknown;
   headers?: Record<string, string>;
+  delayMs?: number;
 }
 
 describe("Music async tasks", () => {
@@ -32,6 +33,7 @@ describe("Music async tasks", () => {
         authorization: request.headers.authorization,
       });
       const next = responses.shift() ?? { status: 500, body: { error: { type: "server_error" } } };
+      if (next.delayMs) await new Promise((resolve) => setTimeout(resolve, next.delayMs));
       response.writeHead(next.status, { "content-type": "application/json", ...(next.headers ?? {}) });
       response.end(JSON.stringify(next.body));
     });
@@ -73,6 +75,8 @@ describe("Music async tasks", () => {
     });
     const stored = JSON.parse(await readFile(path.join(root, "home", "jobs.json"), "utf8"));
     expect(stored[0].taskId).toBe("task-music-123");
+    expect(studio.listMusicJobs()[0]).not.toHaveProperty("accountId");
+    expect(studio.listMusicJobs()[0]).not.toHaveProperty("fingerprint");
 
     const restarted = new Studio({
       home: path.join(root, "home"),
@@ -176,12 +180,115 @@ describe("Music async tasks", () => {
     expect(studio.listMusicJobs()).toHaveLength(0);
   });
 
-  it("does not invent a task when submit omits task_id", async () => {
+  it("persists an UNKNOWN placeholder when submit omits task_id and blocks blind retries", async () => {
     responses.push({ status: 200, body: {} });
     const studio = await createStudio();
-    await expect(studio.submitMusic({ caption: "结果不明" })).rejects.toMatchObject({
+    const first = await studio.submitMusic({ caption: "结果不明" });
+    expect(first.job.status).toBe("UNKNOWN");
+    expect(first.job.taskId).toBeUndefined();
+    expect(first.warning).toContain("不要重复提交");
+    const second = await studio.submitMusic({ caption: "结果不明" });
+    expect(second.reused).toBe(true);
+    expect(second.job.id).toBe(first.job.id);
+    expect(requests).toHaveLength(1);
+    await expect(studio.queryMusic({ job_id: first.job.id })).rejects.toMatchObject({
       code: "UPSTREAM_INVALID_RESPONSE",
     });
+  });
+
+  it("does not create an UNKNOWN placeholder when submit is cancelled before dispatch", async () => {
+    const studio = await createStudio();
+    const controller = new AbortController();
+    controller.abort();
+
+    await expect(studio.submitMusic({ caption: "取消提交" }, controller.signal)).rejects.toMatchObject({
+      code: "CANCELLED",
+    });
+    expect(requests).toHaveLength(0);
     expect(studio.listMusicJobs()).toHaveLength(0);
+  });
+
+  it("does not query upstream when query is cancelled before dispatch", async () => {
+    responses.push({ status: 200, body: { task_id: "task-cancel-query" } });
+    const studio = await createStudio();
+    const submitted = await studio.submitMusic({ caption: "取消查询" });
+    const controller = new AbortController();
+    controller.abort();
+
+    await expect(studio.queryMusic({ job_id: submitted.job.id }, controller.signal)).rejects.toMatchObject({
+      code: "CANCELLED",
+    });
+    expect(requests).toHaveLength(1);
+    expect(studio.listMusicJobs()[0]).toMatchObject({ id: submitted.job.id, status: "PENDING" });
+  });
+
+  it("does not reuse or query tasks across accounts in the same region", async () => {
+    responses.push({ status: 200, body: { task_id: "task-account-a" } });
+    const studioA = await createStudio();
+    const submitted = await studioA.submitMusic({ caption: "same prompt" });
+
+    const studioB = new Studio({ home: path.join(root, "home"), env: { STEPFUN_API_KEY: "other-account-key" } });
+    await studioB.initialize();
+    responses.push({ status: 200, body: { task_id: "task-account-b" } });
+    const reused = await studioB.submitMusic({ caption: "same prompt" });
+    expect(reused.reused).toBe(false);
+    expect(reused.job.id).not.toBe(submitted.job.id);
+    expect(requests).toHaveLength(2);
+
+    await expect(studioB.queryMusic({ job_id: submitted.job.id })).rejects.toMatchObject({
+      code: "TASK_BINDING_MISMATCH",
+    });
+    expect(requests).toHaveLength(2);
+  });
+
+  it("includes every generation parameter in the deduplication fingerprint", async () => {
+    responses.push({ status: 200, body: { task_id: "task-default" } });
+    const studio = await createStudio();
+    const first = await studio.submitMusic({ caption: "same prompt", temperature: 0.8 });
+    responses.push({ status: 200, body: { task_id: "task-rewritten" } });
+    const second = await studio.submitMusic({ caption: "same prompt", temperature: 1.2, lyrics_rewrite: true });
+    expect(second.reused).toBe(false);
+    expect(second.job.id).not.toBe(first.job.id);
+    expect(requests).toHaveLength(2);
+  });
+
+  it("does not reuse a pending job when only the local title changes", async () => {
+    responses.push({ status: 200, body: { task_id: "task-title-a" } });
+    const studio = await createStudio();
+    const first = await studio.submitMusic({ caption: "same prompt", title: "标题 A" });
+    responses.push({ status: 200, body: { task_id: "task-title-b" } });
+    const second = await studio.submitMusic({ caption: "same prompt", title: "标题 B" });
+    expect(second.reused).toBe(false);
+    expect(second.job.id).not.toBe(first.job.id);
+    expect(second.job.title).toBe("标题 B");
+    expect(requests).toHaveLength(2);
+  });
+
+  it("coalesces concurrent identical submissions into one upstream request", async () => {
+    responses.push({ status: 200, body: { task_id: "task-concurrent" }, delayMs: 100 });
+    const studio = await createStudio();
+    const [first, second] = await Promise.all([
+      studio.submitMusic({ caption: "concurrent prompt" }),
+      studio.submitMusic({ caption: "concurrent prompt" }),
+    ]);
+    expect(first.job.id).toBe(second.job.id);
+    expect([first.reused, second.reused].sort()).toEqual([false, true]);
+    expect(requests).toHaveLength(1);
+    expect(studio.listMusicJobs()).toHaveLength(1);
+  });
+
+  it("coalesces concurrent queries and saves one music artifact", async () => {
+    const audio = Buffer.from("ID3mock-music-query-race");
+    responses.push({ status: 200, body: { task_id: "task-query-race" } });
+    const studio = await createStudio();
+    const submitted = await studio.submitMusic({ caption: "query race" });
+    responses.push({ status: 200, body: { status: "SUCCESS", audio: audio.toString("base64") }, delayMs: 100 });
+    const [first, second] = await Promise.all([
+      studio.queryMusic({ job_id: submitted.job.id }),
+      studio.queryMusic({ job_id: submitted.job.id }),
+    ]);
+    expect(first.job.artifactId).toBe(second.job.artifactId);
+    const artifacts = await studio.listArtifacts();
+    expect(artifacts.filter((artifact) => artifact.kind === "music")).toHaveLength(1);
   });
 });

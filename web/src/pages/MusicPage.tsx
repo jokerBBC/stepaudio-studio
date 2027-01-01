@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import type { ArtifactMetadata, AuthSnapshot, MusicJob } from "../../../src/shared/types";
+import type { ArtifactMetadata, AuthSnapshot, PublicMusicJob } from "../../../src/shared/types";
 import {
+  ApiError,
   loadArtifacts,
   loadMusicJobs,
   queryMusic,
@@ -8,9 +9,11 @@ import {
 } from "../api";
 import { ArtifactPlayer, formatDate } from "../components/ArtifactPlayer";
 import { ErrorMessage } from "../components/ErrorMessage";
+import { ModelPicker } from "../components/ModelPicker";
+import { MUSIC_MODEL_OPTIONS } from "../models";
 import { usePreferences } from "../preferences";
 
-function JobStatus({ status }: { status: MusicJob["status"] }) {
+function JobStatus({ status }: { status: PublicMusicJob["status"] }) {
   return <span className={`job-status ${status.toLowerCase()}`}>{status}</span>;
 }
 
@@ -39,9 +42,10 @@ export function MusicPage({
   const [topP, setTopP] = useState(0.92);
   const [repetitionPenalty, setRepetitionPenalty] = useState(1.08);
   const [confirmPaid, setConfirmPaid] = useState(false);
-  const [jobs, setJobs] = useState<MusicJob[]>([]);
-  const [activeJob, setActiveJob] = useState<MusicJob | null>(null);
+  const [jobs, setJobs] = useState<PublicMusicJob[]>([]);
+  const [activeJob, setActiveJob] = useState<PublicMusicJob | null>(null);
   const [busy, setBusy] = useState(false);
+  const [pollingStopped, setPollingStopped] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const lyricsRef = useRef<HTMLTextAreaElement>(null);
@@ -73,7 +77,7 @@ export function MusicPage({
   }, []);
 
   useEffect(() => {
-    if (!activeJob || (activeJob.status !== "PENDING" && activeJob.status !== "RUNNING")) return;
+    if (!activeJob || pollingStopped || (activeJob.status !== "PENDING" && activeJob.status !== "RUNNING")) return;
     let cancelled = false;
     const timer = window.setTimeout(async () => {
       try {
@@ -88,6 +92,7 @@ export function MusicPage({
       } catch (caught) {
         if (cancelled) return;
         setError(caught);
+        if (caught instanceof ApiError && !caught.retryable) setPollingStopped(true);
         const latestJobs = await loadMusicJobs().catch(() => []);
         if (!cancelled) {
           setJobs(latestJobs);
@@ -100,7 +105,7 @@ export function MusicPage({
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [activeJob, onGenerated]);
+  }, [activeJob, onGenerated, pollingStopped]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -144,6 +149,7 @@ export function MusicPage({
     try {
       const result = await submitMusic(payload);
       setActiveJob(result.job);
+      setPollingStopped(false);
       setJobs(await loadMusicJobs());
       if (result.warning) setNotice(result.warning);
     } catch (caught) {
@@ -160,12 +166,14 @@ export function MusicPage({
     try {
       const result = await queryMusic(activeJob.id);
       setActiveJob(result.job);
+      setPollingStopped(false);
       setJobs(await loadMusicJobs());
       if (result.job.status === "SUCCESS" && result.job.artifactId) {
         onGenerated(await loadArtifacts());
       }
     } catch (caught) {
       setError(caught);
+      if (caught instanceof ApiError && !caught.retryable) setPollingStopped(true);
       await refreshJobs();
     } finally {
       setBusy(false);
@@ -231,9 +239,12 @@ export function MusicPage({
             </details>
 
             {paid ? <label className="check-field paid-confirm"><input type="checkbox" checked={confirmPaid} onChange={(event) => setConfirmPaid(event.target.checked)} />{t("我确认当前为按量付费渠道，本次音乐任务可能产生真实费用。")}</label> : null}
-            <ErrorMessage error={error} fallback="音乐操作失败。" />
+            <ErrorMessage error={error} fallback={t("音乐操作失败。")} />
             {notice ? <p className="message notice">{notice}</p> : null}
-            <button className="button primary" type="submit" disabled={busy || !auth.configured}>{busy ? t("正在提交…") : t("提交音乐任务")}</button>
+            <div className="submit-row">
+              <button className="button primary" type="submit" disabled={busy || !auth.configured}>{busy ? t("正在提交…") : t("提交音乐任务")}</button>
+              <ModelPicker options={MUSIC_MODEL_OPTIONS} value="stepaudio-3-music" disabled={busy || !auth.configured} />
+            </div>
           </fieldset>
         </form>
 
@@ -242,11 +253,12 @@ export function MusicPage({
           {activeJob ? (
             <div className="active-job">
               <h3>{activeJob.title || activeJob.caption}</h3>
-              <p className="muted">task_id：<code>{activeJob.taskId}</code></p>
+              {activeJob.taskId ? <p className="muted">task_id：<code>{activeJob.taskId}</code></p> : null}
+              {activeJob.status === "UNKNOWN" ? <p className="message warning">{activeJob.error ?? t("提交结果不明，请不要重复提交。")}</p> : null}
               <p className="muted">{t("提交于")} {formatDate(activeJob.createdAt, locale)}</p>
               {(activeJob.status === "PENDING" || activeJob.status === "RUNNING") ? <p className="hint">{t("每 5 秒自动查询；取消本地等待不保证上游不计费。")}</p> : null}
               {activeJob.failureStage ? <p className="message error">失败阶段：{activeJob.failureStage}</p> : null}
-              <button type="button" className="button secondary" disabled={busy || activeJob.status === "FAILED"} onClick={() => void queryNow()}>{t("立即查询")}</button>
+              <button type="button" className="button secondary" disabled={busy || pollingStopped || activeJob.status === "FAILED" || activeJob.status === "UNKNOWN"} onClick={() => void queryNow()}>{t("立即查询")}</button>
               {activeJob.artifactId ? (() => {
                 const artifact = artifacts.find((item) => item.id === activeJob.artifactId);
                 return artifact ? <ArtifactPlayer artifact={artifact} /> : <p className="hint">音频已保存，正在刷新历史。</p>;
@@ -257,7 +269,7 @@ export function MusicPage({
           <div className="job-history">
             <h3>{t("任务历史")}</h3>
             {jobs.length ? jobs.map((job) => (
-              <button key={job.id} type="button" className="job-row" onClick={() => setActiveJob(job)}>
+              <button key={job.id} type="button" className="job-row" onClick={() => { setActiveJob(job); setPollingStopped(false); }}>
                 <div><strong>{job.title || job.caption}</strong><small>{formatDate(job.createdAt, locale)}</small></div>
                 <JobStatus status={job.status} />
               </button>

@@ -2,7 +2,7 @@ import type {
   ArtifactMetadata,
   AuthSnapshot,
   CustomVoiceRecord,
-  MusicJob,
+  PublicMusicJob,
   PublicConfig,
   TranscriptRecord,
   Voice,
@@ -125,18 +125,18 @@ export interface GenResponse {
 }
 
 export interface MusicSubmitResponse {
-  job: MusicJob;
+  job: PublicMusicJob;
   reused: boolean;
   warning?: string;
 }
 
 export interface MusicQueryResponse {
-  job: MusicJob;
+  job: PublicMusicJob;
   pollAfterSeconds: number;
 }
 
 export interface MusicJobsResponse {
-  jobs: MusicJob[];
+  jobs: PublicMusicJob[];
 }
 
 export interface TranscriptsResponse {
@@ -185,7 +185,7 @@ export async function queryMusic(jobId: string): Promise<MusicQueryResponse> {
   });
 }
 
-export async function loadMusicJobs(): Promise<MusicJob[]> {
+export async function loadMusicJobs(): Promise<PublicMusicJob[]> {
   return (await api<MusicJobsResponse>("/api/music/jobs")).jobs;
 }
 

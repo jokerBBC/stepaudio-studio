@@ -2,12 +2,14 @@
 
 [![CI](https://github.com/jokerBBC/stepaudio-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/jokerBBC/stepaudio-studio/actions/workflows/ci.yml)
 [![Secret Scan](https://github.com/jokerBBC/stepaudio-studio/actions/workflows/secret-scan.yml/badge.svg)](https://github.com/jokerBBC/stepaudio-studio/actions/workflows/secret-scan.yml)
+[![Node.js](https://img.shields.io/badge/Node.js-20%2B-5FA04E?logo=node.js&logoColor=white)](https://nodejs.org/)
 
 StepAudio Studio 是一个可导入 Step Code 桌面端的独立插件。M3 提供：
 
 - 无头 MCP 工具：TTS、Gen、Music 提交/查询、ASR、音色设计/克隆、音色目录和工作台管理。
 - 本地 WebUI：语音合成、场景音频、音乐创作、语音识别、音色库、声音设计、声音克隆、播放下载、历史与设置。
 - 暖色主题、中英双语、历史分类筛选、歌词结构标签快捷插入。
+- 生成页展示当前模型，悬停查看国内/海外价格；ASR 支持 Max 与标准模型切换。
 - 默认复用 Step Code 登录态并自动识别账号区域；同一账号的 Step Plan 与按量付费复用该区域 Key，但必须显式切换渠道。
 - 音频原子写入、元数据 sidecar、音乐任务持久化、转写记录、路径包含关系校验和密钥不回传。
 
@@ -15,9 +17,8 @@ StepAudio Studio 是一个可导入 Step Code 桌面端的独立插件。M3 提�
 
 ## 运行要求
 
-- 当前源码/开发包需要 **Node.js 20+** 和 npm。
-- 正式导入包不包含 `node_modules`，但 MCP 仍通过 `node` 启动，因此普通桌面用户当前也需要可用的 Node.js 20+。
-- M4 计划改为各平台单文件可执行包或随包携带 Node 运行时；当前版本不宣称“无需安装 Node”。
+- 需要 **Node.js 20+**；MCP 通过 `node` 启动，npm 仅用于源码构建。
+- 如果安装后提示缺少 `node`，Step Code Agent 可以引导用户安装 Node.js 20+。
 
 ## 构建与验证
 
@@ -34,7 +35,7 @@ npm run package
 npm run verify:package
 ```
 
-`npm run package` 会在 `releases/` 目录生成 `stepaudio-studio-0.3.4.zip`。ZIP 只包含运行所需文件，不包含源码、测试、`node_modules`、`.env`、缓存、凭据或生成音频。
+`npm run package` 会在 `releases/` 目录生成 `stepaudio-studio-0.3.5.zip`。ZIP 只包含运行所需文件，不包含源码、测试、`node_modules`、`.env`、缓存、凭据或生成音频。
 
 打包脚本使用 Python 3 标准库；插件运行本身不需要 Python。
 `verify:package` 会把 ZIP 解压到干净临时目录，并在没有 `node_modules` 的发布产物上重新运行 MCP 与 WebUI 冒烟测试。
@@ -48,7 +49,7 @@ GitHub Actions 会在 Ubuntu 和 Windows 上使用 Node.js 20 和 26 自动运�
 ## 本地导入 Step Code
 
 1. 打开 Step Code 桌面端 →「插件」→「新建/导入插件」。
-2. 选择 `releases/stepaudio-studio-0.3.4.zip`，确认来源和权限。
+2. 选择 `releases/stepaudio-studio-0.3.5.zip`，确认来源和权限。
 3. 重启 Step Code，使 MCP 服务重新加载。
 4. 在 `/mcp` 中确认 `stepaudio-studio` 已连接。
 5. 新建对话，选择 `stepaudio-studio` Skill。

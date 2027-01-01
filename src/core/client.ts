@@ -73,6 +73,17 @@ export function mapHttpError(
       requestId,
     });
   }
+  if (status === 429 && type === "insufficient_quota") {
+    return new StudioError("UPSTREAM_QUOTA", `账户额度不足。${suffix}`, {
+      status,
+      retryable: false,
+      reason,
+      upstreamCode: type,
+      requestId,
+      retryAfterSeconds: retryAfter,
+      solutions: ["检查账户余额或配额", "补充额度后再重试"],
+    });
+  }
   if (status === 429) {
     return new StudioError("UPSTREAM_RATE_LIMIT", `请求被限流，请稍后重试。${suffix}`, {
       status,
@@ -102,7 +113,7 @@ export function mapHttpError(
       requestId,
     });
   }
-  if (status === 500 || status === 503) {
+  if (status === 500 || status === 502 || status === 503 || status === 504) {
     return new StudioError("UPSTREAM_UNAVAILABLE", `StepAudio 服务暂时不可用，请稍后重试。${suffix}`, {
       status,
       retryable: true,
@@ -248,6 +259,7 @@ export class StepAudioClient {
               ? new StudioError(
                   signal?.aborted ? "CANCELLED" : "UPSTREAM_UNAVAILABLE",
                   signal?.aborted ? "请求已取消；取消本地等待不保证上游不计费。" : "StepAudio 请求超时。",
+                    { retryable: !signal?.aborted },
                 )
               : upstreamUnavailable("无法连接 StepAudio 服务，请检查网络后重试。", error);
         failures.push(normalized);
@@ -333,21 +345,27 @@ export class StepAudioClient {
       const text = input.scripts.length
         ? input.scripts.map((script) => (script.speaker ? `${script.speaker}：${script.text}` : script.text)).join("\n")
         : input.instruction ?? "";
-      const artifact = await saveAudioArtifact({
-        store,
-        bytes,
-        responseFormat: input.responseFormat,
-        sampleRate: input.sampleRate,
-        speed: input.speed,
-        volume: input.volume,
-        text,
-        ...(input.instruction !== undefined ? { instruction: input.instruction } : {}),
-        ...(input.outputPath !== undefined ? { outputPath: input.outputPath } : {}),
-        model: GEN_MODEL,
-        kind: "gen",
-        auth: snapshot,
-        ...(requestId ? { requestId } : {}),
-      });
+      let artifact;
+      try {
+        artifact = await saveAudioArtifact({
+          store,
+          bytes,
+          responseFormat: input.responseFormat,
+          sampleRate: input.sampleRate,
+          speed: input.speed,
+          volume: input.volume,
+          text,
+          ...(input.instruction !== undefined ? { instruction: input.instruction } : {}),
+          ...(input.outputPath !== undefined ? { outputPath: input.outputPath } : {}),
+          model: GEN_MODEL,
+          kind: "gen",
+          auth: snapshot,
+          ...(requestId ? { requestId } : {}),
+        });
+      } catch (error) {
+        if (error instanceof StudioError) throw error;
+        throw new StudioError("INTERNAL", "场景音频已生成但本地保存失败；请不要盲目重试。", { cause: error });
+      }
       return { artifact, warnings: [] };
     } catch (error) {
       if (error instanceof StudioError) throw error;
@@ -355,6 +373,7 @@ export class StepAudioClient {
         throw new StudioError(
           signal?.aborted ? "CANCELLED" : "UPSTREAM_UNAVAILABLE",
           signal?.aborted ? "请求已取消；取消本地等待不保证上游不计费。" : "StepAudio Gen 请求超时。",
+          { retryable: !signal?.aborted },
         );
       }
       throw upstreamUnavailable("无法连接 StepAudio Gen 服务，请检查网络后重试。", error);

@@ -46,7 +46,7 @@ function errorResult(error: unknown) {
 
 export async function createStudioMcpServer(studio: Studio): Promise<StudioMcpServer> {
   const mcp = new McpServer(
-    { name: "stepaudio-studio", version: "0.3.3" },
+    { name: "stepaudio-studio", version: "0.3.5" },
     { maxToolInputElements: 10_000 },
   );
   const workbench = new WorkbenchManager(studio);
@@ -108,14 +108,14 @@ export async function createStudioMcpServer(studio: Studio): Promise<StudioMcpSe
       inputSchema: musicSubmitSchema,
       annotations: { readOnlyHint: false, openWorldHint: true },
     },
-    async (args) => {
+    async (args, extra) => {
       try {
-        const result = await studio.submitMusic(args);
+        const result = await studio.submitMusic(args, extra.signal);
         return jsonResult({
           job_id: result.job.id,
-          task_id: result.job.taskId,
+          ...(result.job.taskId ? { task_id: result.job.taskId } : {}),
           status: result.job.status,
-          poll_after_seconds: 5,
+          poll_after_seconds: result.job.status === "UNKNOWN" ? 0 : 5,
           reused: result.reused,
           ...(result.warning ? { warnings: [result.warning] } : {}),
         });
@@ -133,16 +133,22 @@ export async function createStudioMcpServer(studio: Studio): Promise<StudioMcpSe
       inputSchema: musicQuerySchema,
       annotations: { readOnlyHint: false, openWorldHint: true },
     },
-    async (args) => {
+    async (args, extra) => {
       try {
-        const result = await studio.queryMusic(args);
+        const result = await studio.queryMusic(args, extra.signal);
+        const artifact = result.job.artifactId
+          ? await studio.getArtifact(result.job.artifactId).catch(() => undefined)
+          : undefined;
+        const warnings = result.job.artifactId && !artifact ? ["任务状态为成功，但本地音频资产缺失。"] : [];
         return jsonResult({
           job_id: result.job.id,
-          task_id: result.job.taskId,
+          ...(result.job.taskId ? { task_id: result.job.taskId } : {}),
           status: result.job.status,
           poll_after_seconds: result.pollAfterSeconds,
           ...(result.job.artifactId ? { artifact_id: result.job.artifactId } : {}),
+          ...(artifact ? { artifact } : {}),
           ...(result.job.failureStage ? { stage: result.job.failureStage } : {}),
+          ...(warnings.length ? { warnings } : {}),
         });
       } catch (error) {
         return errorResult(error);
@@ -187,15 +193,17 @@ export async function createStudioMcpServer(studio: Studio): Promise<StudioMcpSe
       inputSchema: voiceCloneFileSchema,
       annotations: { readOnlyHint: false, openWorldHint: true },
     },
-    async (args) => {
+    async (args, extra) => {
       try {
-        const result = await studio.cloneVoicePreviewFile(args);
+        const result = await studio.cloneVoicePreviewFile(args, extra.signal);
+        const preview = await studio.previews.get(result.voice.id);
         return jsonResult({
           voice_id: result.voice.id,
           file_id: result.fileId,
           name: result.voice.name,
           source: result.voice.source,
           usable_for_tts: result.voice.usableForTts,
+          preview_path: preview.path,
         });
       } catch (error) {
         return errorResult(error);
@@ -211,9 +219,9 @@ export async function createStudioMcpServer(studio: Studio): Promise<StudioMcpSe
       inputSchema: voiceCloneCreateSchema,
       annotations: { readOnlyHint: false, openWorldHint: true },
     },
-    async (args) => {
+    async (args, extra) => {
       try {
-        const voice = await studio.cloneVoiceCreate(args);
+        const voice = await studio.cloneVoiceCreate(args, extra.signal);
         return jsonResult({
           voice_id: voice.id,
           upstream_voice_id: voice.upstreamId,
@@ -235,15 +243,17 @@ export async function createStudioMcpServer(studio: Studio): Promise<StudioMcpSe
       inputSchema: voiceDesignSchema,
       annotations: { readOnlyHint: false, openWorldHint: true },
     },
-    async (args) => {
+    async (args, extra) => {
       try {
-        const voice = await studio.designVoicePreview(args);
+        const voice = await studio.designVoicePreview(args, extra.signal);
+        const preview = await studio.previews.get(voice.id);
         return jsonResult({
           voice_id: voice.id,
           upstream_voice_id: voice.upstreamId,
           name: voice.name,
           source: voice.source,
           usable_for_tts: voice.usableForTts,
+          preview_path: preview.path,
         });
       } catch (error) {
         return errorResult(error);
@@ -259,14 +269,16 @@ export async function createStudioMcpServer(studio: Studio): Promise<StudioMcpSe
       inputSchema: voiceTestSchema,
       annotations: { readOnlyHint: false, openWorldHint: true },
     },
-    async (args) => {
+    async (args, extra) => {
       try {
-        const voice = await studio.testCustomVoice(args);
+        const voice = await studio.testCustomVoice(args, extra.signal);
+        const preview = await studio.previews.get(voice.id);
         return jsonResult({
           voice_id: voice.id,
           upstream_voice_id: voice.upstreamId,
           name: voice.name,
           source: voice.source,
+          preview_path: preview.path,
         });
       } catch (error) {
         return errorResult(error);
@@ -278,7 +290,7 @@ export async function createStudioMcpServer(studio: Studio): Promise<StudioMcpSe
     "voices_list",
     {
       title: "列出音色",
-      description: "搜索内置官方音色兜底目录。M1 不调用私有音色接口，也不执行音色复刻。",
+      description: "搜索内置官方音色与本地自定义音色，标注来源、是否可用于 TTS 和试听可用性。",
       inputSchema: voicesQuerySchema,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
@@ -288,8 +300,8 @@ export async function createStudioMcpServer(studio: Studio): Promise<StudioMcpSe
         return jsonResult({
           voices,
           count: voices.length,
-          source: "builtin",
-          note: "内置目录可能不是官方完整列表；官方音色 ID 仍可通过 voice 参数直接使用。",
+          source: voices.some((voice) => voice.source !== "builtin") ? "mixed" : "builtin",
+          note: "结果可能包含内置官方音色与本地自定义音色；官方音色 ID 仍可通过 voice 参数直接使用。",
         });
       } catch (error) {
         return errorResult(error);

@@ -12,7 +12,7 @@ import type {
   Voice,
 } from "../src/shared/types";
 
-const PREVIEW_VERSION = "0.3.4-preview";
+const PREVIEW_VERSION = "0.3.5-preview";
 
 interface PreviewState {
   config: PublicConfig;
@@ -157,7 +157,7 @@ function createInitialState(): PreviewState {
     authMode: "host_login",
     route: "step_plan",
     region: "auto",
-    outputDir: "D:\\Dev\\step5 audio\\artifacts\\preview",
+    outputDir: "preview/artifacts",
     defaults: { voice: "voice-warm-female", responseFormat: "mp3", sampleRate: 24000 },
     version: PREVIEW_VERSION,
     credentialStored: true,
@@ -346,7 +346,9 @@ async function handlePreviewRequest(
 
   if (pathname === "/api/voices/clone/preview" && method === "POST") {
     const body = await readJson(req);
-    sendJson(res, 200, { voice: makeCustomVoice(state, body, "cloned"), fileId: `preview-file-${randomUUID()}` });
+    const voice = makeCustomVoice(state, body, "cloned");
+    voice.usableForTts = false;
+    sendJson(res, 200, { voice, fileId: `preview-file-${randomUUID()}` });
     return true;
   }
 

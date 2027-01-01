@@ -1,9 +1,9 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Studio } from "../src/core/studio.js";
 import { createStudioMcpServer, type StudioMcpServer } from "../src/mcp/server.js";
 
@@ -78,6 +78,58 @@ describe("MCP handshake and M3 tools", () => {
       auth: { configured: true, authMode: "host_login", route: "step_plan", source: "host" },
     });
     expect(JSON.stringify(result)).not.toContain("mcp-host-secret");
+  });
+
+  it("returns saved music artifact metadata from music_query", async () => {
+    await client.close();
+    await runtime.close();
+    const audio = Buffer.from("ID3mcp-music-artifact");
+    const fetchImpl = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ task_id: "task-mcp-music" }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        status: "SUCCESS",
+        audio: audio.toString("base64"),
+      }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }));
+    studio = new Studio({
+      home: path.join(root, "home-music"),
+      env: { STEPFUN_API_KEY: "mcp-music-secret" },
+      fetchImpl,
+    });
+    await studio.initialize();
+    await studio.updateSettings({
+      base_url: "http://127.0.0.1:1/step_plan/v1",
+      output_dir: path.join(root, "music-artifacts"),
+    });
+    runtime = await createStudioMcpServer(studio);
+    client = new Client({ name: "stepaudio-test-client", version: "0.1.0" });
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    await Promise.all([runtime.mcp.connect(serverTransport), client.connect(clientTransport)]);
+
+    const submitted = await client.callTool({
+      name: "music_submit",
+      arguments: { caption: "MCP 音乐路径测试" },
+    });
+    expect(submitted.isError).not.toBe(true);
+    const jobId = (submitted.structuredContent as { job_id?: string }).job_id;
+    expect(jobId).toBeTruthy();
+
+    const queried = await client.callTool({
+      name: "music_query",
+      arguments: { job_id: jobId },
+    });
+    expect(queried.isError).not.toBe(true);
+    expect(queried.structuredContent).toMatchObject({
+      status: "SUCCESS",
+      artifact: { kind: "music", model: "stepaudio-3-music", path: expect.any(String) },
+    });
+    const artifact = (queried.structuredContent as { artifact: { path: string } }).artifact;
+    expect(await readFile(artifact.path)).toEqual(audio);
   });
 
   it("opens a loopback workbench, exchanges its ticket, and stops it", async () => {

@@ -3,6 +3,7 @@ import type { AuthSnapshot, PublicConfig, Voice } from "../../../src/shared/type
 import { saveSettings } from "../api";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { usePreferences } from "../preferences";
+import { buildSettingsPayload, effectiveSettingsRegion, preservesConfiguredBaseUrl } from "../settings-payload";
 
 function presetBaseUrl(route: PublicConfig["route"], region: AuthSnapshot["region"]): string {
   const origin = region === "overseas" ? "https://api.stepfun.ai" : "https://api.stepfun.com";
@@ -40,8 +41,10 @@ export function SettingsPage({
     setSampleRate(config.defaults.sampleRate);
   }, [config]);
 
-  const effectiveRegion = region === "auto" ? auth.region : region;
-  const baseUrl = presetBaseUrl(route, effectiveRegion);
+  const effectiveRegion = effectiveSettingsRegion(config, auth, { route, region });
+  const baseUrl = preservesConfiguredBaseUrl(config, { route, region }) && config.baseUrl
+    ? config.baseUrl
+    : presetBaseUrl(route, effectiveRegion);
   const regionNotice = region === "auto"
     ? auth.regionSource === "host"
       ? t("已从 Step Code 登录状态自动识别区域。")
@@ -58,19 +61,17 @@ export function SettingsPage({
     setNotice(null);
     setBusy(true);
     try {
-      await saveSettings({
-        auth_mode: "host_login",
+      await saveSettings(buildSettingsPayload(config, {
         route,
         region,
-        base_url: null,
-        output_dir: outputDir.trim(),
-        defaults: {
-          voice: voice.trim(),
-          response_format: responseFormat,
-          sample_rate: sampleRate,
-        },
-      });
-      setNotice("设置已保存，登录凭据继续复用 Step Code 登录态。");
+        outputDir,
+        voice,
+        responseFormat,
+        sampleRate,
+      }));
+      setNotice(t(config.authMode === "host_login"
+        ? "设置已保存，登录凭据继续复用 Step Code 登录态。"
+        : "设置已保存，独立 API 认证配置已保留。"));
       await onSaved();
     } catch (caught) {
       setError(caught);
@@ -96,8 +97,12 @@ export function SettingsPage({
             <div className="credential-note">
               <span className={`status-dot ${auth.configured ? "ok" : "warn"}`} />
               <div>
-                <strong>{t(auth.configured ? "已复用 Step Code 登录凭据" : "未检测到 Step Code 登录凭据")}</strong>
-                <p>{t("无需手填 API Key；插件读取 Step Code 登录账号所属区域，国内与海外账号的 Key 不通用。")}</p>
+              <strong>{t(auth.configured
+                ? config.authMode === "independent_api" ? "正在使用独立 API 配置" : "已复用 Step Code 登录凭据"
+                : config.authMode === "independent_api" ? "独立 API 尚未配置" : "未检测到 Step Code 登录凭据")}</strong>
+              <p>{t(config.authMode === "independent_api"
+                ? "独立 API 配置已保留；Key 不会展示或写回前端。"
+                : "无需手填 API Key；插件读取 Step Code 登录账号所属区域，国内与海外账号的 Key 不通用。")}</p>
               </div>
             </div>
             <div className="field-row">

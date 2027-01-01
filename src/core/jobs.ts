@@ -2,19 +2,20 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 import { StudioError } from "./errors.js";
-import { atomicWriteJson } from "./fs-utils.js";
+import { atomicWriteJson, quarantineInvalidFile } from "./fs-utils.js";
 import { RESPONSE_FORMATS, SAMPLE_RATES, type MusicJob, type MusicStatus } from "../shared/types.js";
 
 const musicJobSchema = z
   .object({
     id: z.string().min(1),
-    taskId: z.string().min(1),
-    status: z.enum(["PENDING", "RUNNING", "SUCCESS", "FAILED"]),
+    taskId: z.string().min(1).optional(),
+    status: z.enum(["PENDING", "RUNNING", "SUCCESS", "FAILED", "UNKNOWN"]),
     model: z.literal("stepaudio-3-music"),
     route: z.enum(["step_plan", "pay_as_you_go"]),
     authMode: z.enum(["host_login", "independent_api"]),
     region: z.enum(["domestic", "overseas"]),
     baseUrl: z.string().min(1),
+    accountId: z.string().min(1).optional(),
     fingerprint: z.string().min(1),
     caption: z.string(),
     lyrics: z.string().optional(),
@@ -42,6 +43,7 @@ const musicJobSchema = z
 export class JobStore {
   readonly filePath: string;
   #jobs = new Map<string, MusicJob>();
+  #persistQueue: Promise<void> = Promise.resolve();
 
   constructor(home: string) {
     this.filePath = path.join(home, "jobs.json");
@@ -52,18 +54,20 @@ export class JobStore {
     try {
       raw = await readFile(this.filePath, "utf8");
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-        this.#jobs = new Map();
-        return;
-      }
-      throw new StudioError("INVALID_CONFIG", "无法读取音乐任务记录。", { cause: error });
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") await quarantineInvalidFile(this.filePath);
+      this.#jobs = new Map();
+      return;
     }
     try {
-      const parsed = z.array(musicJobSchema).max(1000).safeParse(JSON.parse(raw));
+      const parsed = z.array(musicJobSchema).safeParse(JSON.parse(raw));
       if (!parsed.success) throw new Error("invalid jobs");
-      this.#jobs = new Map(parsed.data.map((job) => [job.id, job as MusicJob]));
+      const jobs = (parsed.data as MusicJob[])
+        .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))
+        .slice(0, 1000);
+      this.#jobs = new Map(jobs.map((job) => [job.id, job]));
     } catch (error) {
-      throw new StudioError("INVALID_CONFIG", "音乐任务记录格式无效。", { cause: error });
+      await quarantineInvalidFile(this.filePath);
+      this.#jobs = new Map();
     }
   }
 
@@ -81,7 +85,8 @@ export class JobStore {
 
   findPendingByFingerprint(fingerprint: string): MusicJob | undefined {
     const job = [...this.#jobs.values()].find(
-      (item) => item.fingerprint === fingerprint && (item.status === "PENDING" || item.status === "RUNNING"),
+      (item) => item.fingerprint === fingerprint &&
+        (item.status === "PENDING" || item.status === "RUNNING" || item.status === "UNKNOWN"),
     );
     return job ? structuredClone(job) : undefined;
   }
@@ -105,8 +110,13 @@ export class JobStore {
     return this.get(id);
   }
 
-  async #persist(): Promise<void> {
-    await atomicWriteJson(this.filePath, this.list(), 0o600);
+  #persist(): Promise<void> {
+    const jobs = this.list().slice(0, 1000);
+    const ids = new Set(jobs.map((job) => job.id));
+    this.#jobs = new Map([...this.#jobs].filter(([id]) => ids.has(id)));
+    const write = this.#persistQueue.then(() => atomicWriteJson(this.filePath, jobs, 0o600));
+    this.#persistQueue = write.catch(() => undefined);
+    return write;
   }
 }
 

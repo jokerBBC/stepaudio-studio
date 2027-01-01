@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { access, readFile, realpath } from "node:fs/promises";
+import { access, readFile, realpath, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 import { z } from "zod";
@@ -8,9 +8,11 @@ import {
   atomicWriteJson,
   assertOutsidePlugin,
   ensureSafeDirectory,
+  findExistingAncestor,
   isPathInside,
   normalizeBaseUrl,
   pathsOverlap,
+  quarantineInvalidFile,
 } from "./fs-utils.js";
 import {
   type ArtifactKind,
@@ -34,6 +36,35 @@ const sampleRateSchema = z.union([
   z.literal(48000),
 ]);
 
+const artifactMetadataSchema = z.object({
+  id: z.string().min(1),
+  path: z.string().min(1),
+  mimeType: z.string().min(1),
+  bytes: z.number().int().nonnegative(),
+  model: z.enum(["stepaudio-3-tts", "stepaudio-3-gen", "stepaudio-3-music"]),
+  kind: z.enum(["tts", "gen", "music"]).optional(),
+  route: z.enum(["step_plan", "pay_as_you_go"]),
+  authMode: z.enum(["host_login", "independent_api"]),
+  region: z.enum(["domestic", "overseas"]).optional(),
+  requestId: z.string().optional(),
+  createdAt: z.string(),
+  voice: z.string().optional(),
+  voiceName: z.string().optional(),
+  text: z.string().optional(),
+  title: z.string().optional(),
+  caption: z.string().optional(),
+  lyrics: z.string().optional(),
+  candidateIndex: z.number().int().nonnegative(),
+  request: z.object({
+    responseFormat: responseFormatSchema,
+    sampleRate: z.number(),
+    speed: z.number(),
+    volume: z.number(),
+    textCharacters: z.number().int().nonnegative(),
+    instructionCharacters: z.number().int().nonnegative(),
+  }).passthrough(),
+}).passthrough();
+
 const configSchema = z
   .object({
     authMode: z.enum(["host_login", "independent_api"]),
@@ -50,6 +81,24 @@ const configSchema = z
       .strict(),
   })
   .strict();
+
+async function collectSidecarFiles(directory: string): Promise<string[]> {
+  const { readdir } = await import("node:fs/promises");
+  const entries = await readdir(directory, { withFileTypes: true });
+  const files: string[] = [];
+  for (const entry of entries) {
+    const fullPath = path.join(directory, entry.name);
+    if (entry.isDirectory()) {
+      try {
+        files.push(...await collectSidecarFiles(fullPath));
+      } catch {
+        // Skip inaccessible or concurrently removed subdirectories.
+      }
+    }
+    else if (entry.isFile() && entry.name.endsWith(".json")) files.push(fullPath);
+  }
+  return files;
+}
 
 export type ConfigPatch = Partial<StudioConfig>;
 
@@ -88,6 +137,7 @@ export class ConfigStore {
   }
 
   async load(): Promise<StudioConfig> {
+    await ensureSafeDirectory(this.home);
     let raw: string;
     try {
       raw = await readFile(this.configPath, "utf8");
@@ -103,7 +153,7 @@ export class ConfigStore {
       normalizeBaseUrl(config.baseUrl, config.route, config.region === "auto" ? "domestic" : config.region);
       assertOutsidePlugin(path.resolve(config.outputDir));
       this.#config = { ...config, outputDir: path.resolve(config.outputDir) };
-      return config;
+      return this.get();
     } catch (error) {
       if (error instanceof StudioError) throw error;
       throw new StudioError("INVALID_CONFIG", "配置文件格式或渠道组合无效。", { cause: error });
@@ -131,6 +181,7 @@ export class ConfigStore {
       normalizedConfig.region === "auto" ? "domestic" : normalizedConfig.region,
     );
     assertOutsidePlugin(normalizedConfig.outputDir);
+    await ensureSafeDirectory(this.home);
     await atomicWriteJson(this.configPath, normalizedConfig);
     this.#config = normalizedConfig;
     return this.get();
@@ -138,7 +189,7 @@ export class ConfigStore {
 
   async publicConfig(credentialStored: boolean): Promise<PublicConfig> {
     const config = this.get();
-    return { ...config, version: "0.3.4", credentialStored };
+    return { ...config, version: "0.3.5", credentialStored };
   }
 }
 
@@ -161,7 +212,8 @@ export class CredentialStore {
         this.#apiKey = undefined;
         return;
       }
-      throw new StudioError("INVALID_CONFIG", "独立 API 凭据文件格式无效。", { cause: error });
+      await quarantineInvalidFile(this.filePath);
+      this.#apiKey = undefined;
     }
   }
 
@@ -171,6 +223,10 @@ export class CredentialStore {
 
   getKey(): string | undefined {
     return this.#apiKey;
+  }
+
+  unload(): void {
+    this.#apiKey = undefined;
   }
 
   async setKey(apiKey: string): Promise<void> {
@@ -313,6 +369,12 @@ export class ArtifactStore {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
     }
     const parent = path.dirname(target);
+    const existingAncestor = await findExistingAncestor(parent);
+    const canonicalAncestor = await realpath(existingAncestor);
+    if (!isPathInside(canonicalCategory, canonicalAncestor)) {
+      throw new StudioError("PATH_NOT_ALLOWED", "输出目录不能通过符号链接逃逸。");
+    }
+    assertOutsidePlugin(canonicalAncestor);
     await import("node:fs/promises").then(({ mkdir }) => mkdir(parent, { recursive: true }));
     const canonicalParent = await realpath(parent);
     if (!isPathInside(canonicalCategory, canonicalParent)) {
@@ -322,31 +384,40 @@ export class ArtifactStore {
     return path.join(canonicalParent, path.basename(target));
   }
 
-  async list(): Promise<ArtifactMetadata[]> {
+  async list(limit?: number): Promise<ArtifactMetadata[]> {
     const category = path.join(this.outputDir, this.category);
     const canonicalOutputDir = await realpath(this.outputDir).catch(() => this.outputDir);
-    let entries: string[];
+    const canonicalCategory = await realpath(category).catch(() => category);
+    let sidecars: string[];
     try {
-      const { readdir } = await import("node:fs/promises");
-      entries = await readdir(category);
+      sidecars = await collectSidecarFiles(canonicalCategory);
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
       throw error;
     }
     const artifacts: ArtifactMetadata[] = [];
-    for (const entry of entries) {
-      if (!entry.endsWith(".json")) continue;
+    for (const sidecarPath of sidecars) {
       try {
-        const raw = await readFile(path.join(category, entry), "utf8");
-        const metadata = JSON.parse(raw) as ArtifactMetadata;
-        if (!isPathInside(canonicalOutputDir, metadata.path)) continue;
-        await access(metadata.path);
-        artifacts.push(metadata);
+        const canonicalSidecar = await realpath(sidecarPath);
+        if (!isPathInside(canonicalCategory, canonicalSidecar)) continue;
+        const raw = await readFile(canonicalSidecar, "utf8");
+        const parsed = artifactMetadataSchema.safeParse(JSON.parse(raw));
+        if (!parsed.success || !path.isAbsolute(parsed.data.path)) continue;
+        const canonicalFile = await realpath(parsed.data.path);
+        if (!isPathInside(canonicalOutputDir, canonicalFile)) continue;
+        const info = await stat(canonicalFile);
+        if (!info.isFile()) continue;
+        artifacts.push({
+          ...parsed.data as ArtifactMetadata,
+          path: canonicalFile,
+          kind: parsed.data.kind ?? this.category,
+        });
       } catch {
         // Ignore incomplete or externally modified sidecars.
       }
     }
-    return artifacts.sort((left, right) => right.createdAt.localeCompare(left.createdAt)).slice(0, 100);
+    artifacts.sort((left, right) => right.createdAt.localeCompare(left.createdAt));
+    return typeof limit === "number" ? artifacts.slice(0, limit) : artifacts;
   }
 
   async get(id: string): Promise<ArtifactMetadata> {
@@ -359,14 +430,15 @@ export class ArtifactStore {
   async remove(id: string): Promise<void> {
     const artifact = await this.get(id);
     const canonicalOutputDir = await realpath(this.outputDir).catch(() => this.outputDir);
-    if (!isPathInside(canonicalOutputDir, artifact.path)) {
+    const canonicalFile = await realpath(artifact.path).catch(() => artifact.path);
+    if (!isPathInside(canonicalOutputDir, canonicalFile)) {
       throw new StudioError("PATH_NOT_ALLOWED", "音频路径无效。");
     }
     const { unlink } = await import("node:fs/promises");
-    await unlink(artifact.path).catch((error: NodeJS.ErrnoException) => {
+    await unlink(canonicalFile).catch((error: NodeJS.ErrnoException) => {
       if (error.code !== "ENOENT") throw error;
     });
-    await unlink(`${artifact.path}.json`).catch((error: NodeJS.ErrnoException) => {
+    await unlink(`${canonicalFile}.json`).catch((error: NodeJS.ErrnoException) => {
       if (error.code !== "ENOENT") throw error;
     });
   }

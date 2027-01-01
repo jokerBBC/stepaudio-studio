@@ -138,16 +138,21 @@ export default function App() {
   const { auth, config } = status;
   const regionLabel = auth.region === "domestic" ? "国内" : "海外";
   const authTone = !auth.configured ? "warn" : auth.route === "pay_as_you_go" ? "paid" : "ok";
+  const independent = auth.authMode === "independent_api";
   const authTitle = !auth.configured
     ? "未登录"
-    : auth.route === "step_plan"
+    : independent
+      ? `独立 API（${regionLabel}）`
+      : auth.route === "step_plan"
       ? `Step Plan（${regionLabel}）`
       : `API Key 按量付费（${regionLabel}）`;
   const authSubtitle = !auth.configured
     ? "请先登录 Step Code"
-    : auth.route === "step_plan"
-      ? "已登录"
-      : "使用中";
+    : independent
+      ? "使用中"
+      : auth.route === "step_plan"
+        ? "已登录"
+        : "使用中";
   const activeNavTab: Tab = tab === "voice-design" ? "gen" : tab === "voice-clone" ? "tts" : tab;
 
   return (
@@ -249,7 +254,7 @@ export default function App() {
 
       <footer className="app-footer">
         <span>{t("M3 · TTS · Gen · Music · ASR · Voices · 仅监听 127.0.0.1")}</span>
-        <span>{t("Node.js 20+ · v0.3.4")}</span>
+        <span>{t("Node.js 20+ · v0.3.5")}</span>
       </footer>
     </div>
   );

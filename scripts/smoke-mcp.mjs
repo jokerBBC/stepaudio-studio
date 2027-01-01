@@ -10,6 +10,9 @@ const root = process.env.STEPAUDIO_SMOKE_ROOT
   : fileURLToPath(new URL("../", import.meta.url));
 const home = await mkdtemp(path.join(tmpdir(), "stepaudio-mcp-smoke-"));
 const fakeHostKey = "smoke-host-key-not-a-real-credential";
+const baseEnv = { ...getDefaultEnvironment() };
+delete baseEnv.STEPAUDIO_CONFIG_PATH;
+delete baseEnv.STEPAUDIO_API_KEY;
 
 async function withClient(env, run) {
   const transport = new StdioClientTransport({
@@ -30,7 +33,7 @@ async function withClient(env, run) {
 
 try {
   await withClient(
-    { ...getDefaultEnvironment(), STEPAUDIO_HOME: home, STEPFUN_API_KEY: fakeHostKey },
+    { ...baseEnv, STEPAUDIO_HOME: home, STEPFUN_API_KEY: fakeHostKey },
     async (client) => {
       const tools = await client.listTools();
       const names = tools.tools.map((tool) => tool.name).sort();
@@ -51,7 +54,7 @@ try {
     },
   );
 
-  await withClient({ ...getDefaultEnvironment(), STEPAUDIO_HOME: home }, async (client) => {
+  await withClient({ ...baseEnv, STEPAUDIO_HOME: home }, async (client) => {
     const result = await client.callTool({
       name: "tts_synthesize",
       arguments: { text: "未登录测试", candidate_count: 1 },
