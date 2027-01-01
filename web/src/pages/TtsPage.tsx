@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { ArtifactMetadata, AuthSnapshot, PublicConfig, TtsSubtitle, Voice } from "../../../src/shared/types";
 import { api, streamTts, type TtsResponse } from "../api";
-import { ArtifactPlayer, formatBytes } from "../components/ArtifactPlayer";
+import { ArtifactPlayer } from "../components/ArtifactPlayer";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { ModelPicker } from "../components/ModelPicker";
 import { TTS_MODEL_OPTIONS } from "../models";
 import { usePreferences } from "../preferences";
 import { StreamingAudioPlayer } from "../streaming-audio";
+import { formatBytes, translatePlural, translateWarnings } from "../i18n";
+import { voiceName } from "../voice-display";
 
 interface StreamState {
   status: "waiting" | "playing" | "complete" | "error";
@@ -32,8 +34,10 @@ export function TtsPage({
   onOpenClone: () => void;
   onOpenLibrary: () => void;
 }) {
-  const { t } = usePreferences();
-  const [text, setText] = useState("欢迎来到 StepAudio 工作台，希望今天创作顺利。");
+  const { locale, t } = usePreferences();
+  const [text, setText] = useState(locale === "zh"
+    ? "欢迎来到 StepAudio 工作台，希望今天创作顺利。"
+    : "Welcome to the StepAudio workbench. I hope your creation goes smoothly today.");
   const [voice, setVoice] = useState(config.defaults.voice);
   const [responseFormat, setResponseFormat] = useState(config.defaults.responseFormat);
   const [speed, setSpeed] = useState(1);
@@ -52,7 +56,7 @@ export function TtsPage({
   const [confirmPaid, setConfirmPaid] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string[] | null>(null);
   const [latest, setLatest] = useState<ArtifactMetadata[]>([]);
   const [streamStates, setStreamStates] = useState<Record<number, StreamState>>({});
   const abortRef = useRef<AbortController | null>(null);
@@ -189,7 +193,7 @@ export function TtsPage({
             streamTransport === "websocket" ? "independent" : "continuous",
             sampleRate,
           )) {
-            playbackWarning = "部分音频分片无法由浏览器增量解码，请使用下方完整音频播放器重试。";
+            playbackWarning = "部分压缩音频分片无法由浏览器增量解码，请使用下方完整音频播放器重试。";
           }
           if (!isCurrent()) return;
         }
@@ -203,7 +207,7 @@ export function TtsPage({
         setLatest(result.artifacts);
         onGenerated(result.artifacts);
         const warnings = [...result.warnings, ...(playbackWarning ? [playbackWarning] : [])];
-        if (warnings.length) setNotice(warnings.join("；"));
+        if (warnings.length) setNotice(warnings);
       } else {
         setStreamStates({});
         const result = await api<TtsResponse>("/api/tts", {
@@ -212,12 +216,12 @@ export function TtsPage({
         });
         setLatest(result.artifacts);
         onGenerated(result.artifacts);
-        if (result.warnings.length) setNotice(result.warnings.join("；"));
+        if (result.warnings.length) setNotice(result.warnings);
       }
     } catch (caught) {
       if (runIdRef.current !== runId) return;
       if (streamFormat === "sse" && abortRef.current?.signal.aborted) {
-        setNotice("已停止流式播放；取消本地等待不保证上游不计费。");
+        setNotice(["已停止流式播放；取消本地等待不保证上游不计费。"]);
         setStreamStates((current) => Object.fromEntries(
           Object.entries(current).map(([index, state]) => [index, { ...state, status: "error" }]),
         ));
@@ -267,7 +271,7 @@ export function TtsPage({
                 onChange={(event) => setText(event.target.value)}
                 rows={7}
                 maxLength={2000}
-                placeholder="输入需要朗读的文本；() 内内容将作为不发音指令。"
+                placeholder={t("输入需要朗读的文本；() 内内容将作为不发音指令。")}
               />
             </label>
 
@@ -280,7 +284,7 @@ export function TtsPage({
                 >
                   {speechVoices.map((item) => (
                     <option key={item.id} value={item.upstreamId ?? item.id} disabled={item.usableForTts === false}>
-                      {item.name}（{item.upstreamId ?? item.id}）{item.usableForTts === false ? ` · ${t("仅试听")}` : ""}
+                      {voiceName(item, locale)}（{item.upstreamId ?? item.id}）{item.usableForTts === false ? ` · ${t("仅试听")}` : ""}
                     </option>
                   ))}
                   <option value="__custom__">{t("自定义音色 ID…")}</option>
@@ -301,7 +305,7 @@ export function TtsPage({
             {!knownVoice ? (
               <label className="field">
                 <span>{t("自定义音色 ID")}</span>
-                <input value={voice} onChange={(event) => setVoice(event.target.value)} placeholder="输入官方音色 ID" />
+                <input value={voice} onChange={(event) => setVoice(event.target.value)} placeholder={t("输入官方音色 ID")} />
               </label>
             ) : null}
 
@@ -324,7 +328,7 @@ export function TtsPage({
               <div className="advanced-body">
                 <label className="field">
                   <span>{t("全局 instruction（最多 500 字符）")}</span>
-                  <textarea rows={3} value={instruction} onChange={(event) => setInstruction(event.target.value)} placeholder="例如：温柔、自然，像在对朋友说话" />
+                  <textarea rows={3} value={instruction} onChange={(event) => setInstruction(event.target.value)} placeholder={t("例如：温柔、自然，像在对朋友说话")} />
                 </label>
                 <div className="field-row">
                   <label className="field">
@@ -399,7 +403,7 @@ export function TtsPage({
             ) : null}
 
             <ErrorMessage error={error} fallback="生成失败，请稍后重试。" />
-            {notice ? <p className="message notice">{notice}</p> : null}
+            {notice ? <p className="message notice">{translateWarnings(locale, notice)}</p> : null}
             {!auth.configured ? <p className="message notice">{t("请先在 Step Code 登录 Step 账户，然后重载会话或重启。")}</p> : null}
 
             <div className="submit-row">
@@ -432,9 +436,9 @@ export function TtsPage({
                     {state.status === "waiting" ? t("等待音频") : state.status === "playing" ? t("正在播放") : state.status === "complete" ? t("生成完成") : t("已停止")}
                   </span>
                 </div>
-                <span>{formatBytes(state.bytes)}</span>
+                <span>{formatBytes(locale, state.bytes)}</span>
               </div>
-              <p className="hint">{t("已接收")} {state.chunks} {t("个音频分片")}</p>
+              <p className="hint">{t("已接收")} {state.chunks} {translatePlural(locale, state.chunks, "个音频分片")}</p>
               {state.subtitles.length ? (
                 <div className="stream-subtitles">
                   {state.subtitles.map((subtitle) => (

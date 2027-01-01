@@ -20,6 +20,19 @@ export type AudioModel = typeof TTS_MODEL | typeof GEN_MODEL | typeof MUSIC_MODE
 export type MusicStatus = "PENDING" | "RUNNING" | "SUCCESS" | "FAILED" | "UNKNOWN";
 export type AsrModel = (typeof ASR_MODELS)[number];
 export type VoiceSource = "builtin" | "designed" | "cloned";
+export type VoiceGroup =
+  | "assistant"
+  | "customer-service"
+  | "marketing"
+  | "audiobook"
+  | "companionship"
+  | "video"
+  | "education"
+  | "narration"
+  | "conversation"
+  | "documentary"
+  | "podcast";
+export type VoiceMood = "clear" | "friendly" | "lively" | "expressive" | "warm" | "patient" | "professional" | "natural" | "calm";
 
 export interface StudioConfig {
   authMode: AuthMode;
@@ -43,13 +56,19 @@ export interface Voice {
   id: string;
   upstreamId?: string;
   name: string;
+  nameEn?: string;
   description: string;
+  descriptionEn?: string;
   languages: string[];
   tags: string[];
+  groups?: VoiceGroup[];
   sampleText: string;
   source: VoiceSource;
   usableForTts?: boolean;
   previewAvailable?: boolean;
+  previewUrl?: string;
+  region?: ResolvedRegion;
+  models?: string[];
 }
 
 export interface CustomVoiceRecord {

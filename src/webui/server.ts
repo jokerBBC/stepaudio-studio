@@ -102,8 +102,10 @@ export function createWorkbenchApp(options: {
       "Content-Security-Policy",
       "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
     );
-    if ((request.url.split("?")[0] ?? request.url).startsWith("/api/")) {
-      reply.header("Cache-Control", "no-store");
+    const pathname = request.url.split("?")[0] ?? request.url;
+    if (pathname.startsWith("/api/")) {
+      const cacheablePreview = pathname.endsWith("/official-preview") && (reply.statusCode === 200 || reply.statusCode === 206);
+      reply.header("Cache-Control", cacheablePreview ? "private, max-age=300" : "no-store");
     }
     return payload;
   });
@@ -148,6 +150,38 @@ export function createWorkbenchApp(options: {
   app.get("/api/voices", async (request) => {
     const query = request.query as { query?: unknown };
     return { voices: options.studio.listVoices({ ...(typeof query.query === "string" ? { query: query.query } : {}) }) };
+  });
+
+  app.get("/api/voices/:id/official-preview", async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const controller = new AbortController();
+    const abort = () => {
+      if (!controller.signal.aborted) controller.abort(new Error("client disconnected"));
+    };
+    const onClose = () => {
+      if (!reply.raw.writableEnded) abort();
+    };
+    request.raw.on("aborted", abort);
+    reply.raw.on("close", onClose);
+    let preview: { bytes: Buffer; mimeType: string };
+    try {
+      preview = await options.studio.officialVoicePreview(id, controller.signal);
+    } finally {
+      request.raw.off("aborted", abort);
+      reply.raw.off("close", onClose);
+    }
+    let range: Range | undefined;
+    try {
+      range = parseRange(request.headers.range, preview.bytes.length);
+    } catch {
+      return reply.code(416).header("Content-Range", `bytes */${preview.bytes.length}`).send();
+    }
+    reply.header("Accept-Ranges", "bytes");
+    reply.header("Content-Type", preview.mimeType);
+    reply.header("Content-Length", range ? range.end - range.start + 1 : preview.bytes.length);
+    if (range) reply.header("Content-Range", `bytes ${range.start}-${range.end}/${preview.bytes.length}`);
+    reply.code(range ? 206 : 200);
+    return reply.send(range ? preview.bytes.subarray(range.start, range.end + 1) : preview.bytes);
   });
 
   app.get("/api/voices/:id/preview", async (request, reply) => {

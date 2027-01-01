@@ -38,7 +38,7 @@ describe("MCP handshake and M3 tools", () => {
   });
 
   it("returns the built-in voice catalog without requiring login", async () => {
-    const result = await client.callTool({ name: "voices_list", arguments: { query: "温暖" } });
+    const result = await client.callTool({ name: "voices_list", arguments: { query: "lively-girl" } });
     expect(result.isError).not.toBe(true);
     expect(result.structuredContent).toMatchObject({ count: 1, source: "builtin" });
   });

@@ -24,6 +24,11 @@ credentials.json
 docs/*
 !docs/backlog.md
 !docs/ui-preview.md
+!docs/platform_docs/
+!docs/platform_docs/china/
+!docs/platform_docs/china/tts-voices.md
+!docs/platform_docs/gobal/
+!docs/platform_docs/gobal/tts-voices.md
 
 # Local-only Step Code region launcher
 /tools/stepcode-profile-launcher.ps1

@@ -159,6 +159,53 @@ describe("WebUI security and API", () => {
     expect(preview.rawPayload).toEqual(audioBytes.subarray(1, 5));
   });
 
+  it("proxies official voice samples without requiring generation", async () => {
+    cookie = await exchangeTicket();
+    const preview = await controls.app.inject({
+      method: "GET",
+      url: "/api/voices/qingshunvsheng/official-preview",
+      headers: { host, cookie },
+    });
+    expect(preview.statusCode).toBe(200);
+    expect(preview.headers["content-type"]).toBe("audio/mpeg");
+    expect(preview.headers["x-request-id"]).toBeUndefined();
+    expect(preview.rawPayload).toEqual(audioBytes);
+  });
+
+  it("serves official voice sample ranges with private caching", async () => {
+    cookie = await exchangeTicket();
+    const preview = await controls.app.inject({
+      method: "GET",
+      url: "/api/voices/qingshunvsheng/official-preview",
+      headers: { host, cookie, range: "bytes=2-6" },
+    });
+    expect(preview.statusCode).toBe(206);
+    expect(preview.headers["content-type"]).toBe("audio/mpeg");
+    expect(preview.headers["accept-ranges"]).toBe("bytes");
+    expect(preview.headers["content-range"]).toBe(`bytes 2-6/${audioBytes.length}`);
+    expect(preview.headers["cache-control"]).toBe("private, max-age=300");
+    expect(preview.rawPayload).toEqual(audioBytes.subarray(2, 7));
+  });
+
+  it("does not cache official sample range errors or missing samples", async () => {
+    cookie = await exchangeTicket();
+    const invalidRange = await controls.app.inject({
+      method: "GET",
+      url: "/api/voices/qingshunvsheng/official-preview",
+      headers: { host, cookie, range: "bytes=999-1000" },
+    });
+    expect(invalidRange.statusCode).toBe(416);
+    expect(invalidRange.headers["cache-control"]).toBe("no-store");
+
+    const missing = await controls.app.inject({
+      method: "GET",
+      url: "/api/voices/not-a-voice/official-preview",
+      headers: { host, cookie },
+    });
+    expect(missing.statusCode).toBe(404);
+    expect(missing.headers["cache-control"]).toBe("no-store");
+  });
+
   it("generates TTS through the authenticated API and serves Range requests", async () => {
     cookie = await exchangeTicket();
     const generated = await controls.app.inject({

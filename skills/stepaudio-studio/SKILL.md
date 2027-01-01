@@ -44,6 +44,14 @@ description: 使用 StepAudio Studio 生成 TTS、场景音频、音乐、语音
 - `output_path` 相对 `<outputDir>/tts` 解析，且必须位于输出目录内；不能写入插件包目录。
 - 自定义音色只有 `usable_for_tts=true` 时才能传给 `voice`；正式克隆音色使用 `upstream_voice_id`。
 
+## 音色目录与试听
+
+- `voices_list` 按当前账号解析到的区域返回官方音色：国内站 73 个，国际站 7 个（2027-01-01 官方文档快照）。
+- 同一个官方 ID 在国内与国际站可能有不同展示名称和推荐场景；调用时始终使用 `id` 或 `upstreamId`，不要使用名称。
+- 结果中的 `groups` 是场景分组，`tags` 是情绪与风格；`previewUrl` 表示存在官方公开试听。浏览、搜索和播放官方试听不会触发生成或费用。
+- 已知官方音色在当前区域不可用时会直接报错，不会自动替换音色，也不会发起付费合成；请让用户手动选择其他音色。
+- 展示名称与官方 ID 已解耦，官方改展示名不会影响现有调用。
+
 ## Gen 规则
 
 - 使用正式模型 `stepaudio-3-gen`，`task=text_to_audio`。
@@ -122,7 +130,7 @@ description: 使用 StepAudio Studio 生成 TTS、场景音频、音乐、语音
       "path": "<outputDir>/tts/example.mp3",
       "mimeType": "audio/mpeg",
       "bytes": 245123,
-      "voice": "nuanxinlizi",
+      "voice": "lively-girl",
       "requestId": "…"
     }
   ],

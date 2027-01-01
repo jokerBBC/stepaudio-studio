@@ -12,7 +12,7 @@ import type {
   Voice,
 } from "../src/shared/types";
 
-const PREVIEW_VERSION = "0.3.6-preview";
+const PREVIEW_VERSION = "0.4.1-preview";
 
 interface PreviewState {
   config: PublicConfig;
@@ -174,12 +174,12 @@ function createInitialState(): PreviewState {
     source: "host",
   };
   const voices: Voice[] = [
-    { id: "voice-warm-female", upstreamId: "voice-warm-female", name: "温暖女声", description: "亲切自然，适合旁白、客服与故事内容。", languages: ["zh", "en"], tags: ["温暖", "旁白"], sampleText: "欢迎来到 StepAudio 工作台，希望今天创作顺利。", source: "builtin", usableForTts: true, previewAvailable: true },
-    { id: "voice-story-male", upstreamId: "voice-story-male", name: "故事男声", description: "低沉沉稳，适合有声书与纪录片。", languages: ["zh"], tags: ["故事", "纪录片"], sampleText: "夜色落下，城市的故事才刚刚开始。", source: "builtin", usableForTts: true, previewAvailable: true },
-    { id: "voice-bright-female", upstreamId: "voice-bright-female", name: "明亮少女", description: "轻快明亮，适合短视频与互动内容。", languages: ["zh", "en"], tags: ["明亮", "短视频"], sampleText: "今天也要元气满满，一起出发吧！", source: "builtin", usableForTts: true, previewAvailable: true },
-    { id: "voice-radio-host", upstreamId: "voice-radio-host", name: "深夜电台", description: "温暖低沉，语速偏慢，像深夜电台主持人。", languages: ["zh"], tags: ["电台", "温暖"], sampleText: "今晚，想和你聊聊那些慢慢变好的小事。", source: "designed", usableForTts: false, previewAvailable: true },
-    { id: "voice-travel-vlogger", upstreamId: "voice-travel-vlogger", name: "旅行 Vlogger", description: "清爽年轻，自然亲切，略带笑意。", languages: ["zh", "en"], tags: ["旅行", "Vlog"], sampleText: "下一站，我们去看海。", source: "designed", usableForTts: false, previewAvailable: true },
-    { id: "voice-clone-demo", upstreamId: "voice-clone-demo", name: "我的声音", description: "由参考音频创建的自定义音色。", languages: ["zh"], tags: ["克隆"], sampleText: "这是用我的声音生成的一段测试。", source: "cloned", usableForTts: true, previewAvailable: true },
+    { id: "voice-warm-female", upstreamId: "voice-warm-female", name: "温暖女声", nameEn: "Warm Female", description: "亲切自然，适合旁白、客服与故事内容。", descriptionEn: "Warm and natural, ideal for narration, customer service, and stories.", languages: ["zh", "en"], tags: ["warm", "natural"], groups: ["narration", "customer-service", "audiobook"], sampleText: "欢迎来到 StepAudio 工作台，希望今天创作顺利。", source: "builtin", usableForTts: true, previewAvailable: true, region: "domestic" },
+    { id: "voice-story-male", upstreamId: "voice-story-male", name: "故事男声", nameEn: "Story Male", description: "低沉沉稳，适合有声书与纪录片。", descriptionEn: "Deep and steady, ideal for audiobooks and documentaries.", languages: ["zh"], tags: ["calm", "expressive"], groups: ["audiobook", "documentary"], sampleText: "夜色落下，城市的故事才刚刚开始。", source: "builtin", usableForTts: true, previewAvailable: true, region: "domestic" },
+    { id: "voice-bright-female", upstreamId: "voice-bright-female", name: "明亮少女", nameEn: "Bright Girl", description: "轻快明亮，适合短视频与互动内容。", descriptionEn: "Bright and lively, ideal for short videos and interactive content.", languages: ["zh", "en"], tags: ["lively", "natural"], groups: ["video", "conversation"], sampleText: "今天也要元气满满，一起出发吧！", source: "builtin", usableForTts: true, previewAvailable: true, region: "domestic" },
+    { id: "voice-radio-host", upstreamId: "voice-radio-host", name: "深夜电台", description: "温暖低沉，语速偏慢，像深夜电台主持人。", languages: ["zh"], tags: ["warm", "calm"], sampleText: "今晚，想和你聊聊那些慢慢变好的小事。", source: "designed", usableForTts: false, previewAvailable: true },
+    { id: "voice-travel-vlogger", upstreamId: "voice-travel-vlogger", name: "旅行 Vlogger", description: "清爽年轻，自然亲切，略带笑意。", languages: ["zh", "en"], tags: ["natural", "lively"], sampleText: "下一站，我们去看海。", source: "designed", usableForTts: false, previewAvailable: true },
+    { id: "voice-clone-demo", upstreamId: "voice-clone-demo", name: "我的声音", description: "由参考音频创建的自定义音色。", languages: ["zh"], tags: ["voice-clone"], sampleText: "这是用我的声音生成的一段测试。", source: "cloned", usableForTts: true, previewAvailable: true },
   ];
   const state: PreviewState = { config, auth, voices, customVoices: [], artifacts: [], transcripts: [], musicJobs: [] };
   state.artifacts.push(
@@ -231,7 +231,7 @@ function addCustomVoice(state: PreviewState, record: CustomVoiceRecord): void {
     description: record.description,
     sampleText: record.sampleText,
     languages: [record.language],
-    tags: [record.source === "designed" ? "声音设计" : "声音克隆"],
+    tags: [record.source === "designed" ? "voice-design" : "voice-clone"],
     source: record.source,
     usableForTts: record.usableForTts,
     previewAvailable: true,

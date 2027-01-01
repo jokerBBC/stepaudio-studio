@@ -329,3 +329,7 @@ export function downloadUrl(id: string): string {
 export function voicePreviewUrl(id: string): string {
   return `/api/voices/${encodeURIComponent(id)}/preview`;
 }
+
+export function officialVoicePreviewUrl(id: string): string {
+  return `/api/voices/${encodeURIComponent(id)}/official-preview`;
+}

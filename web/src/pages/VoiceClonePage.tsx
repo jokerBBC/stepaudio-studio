@@ -26,12 +26,14 @@ function fileToBase64(file: File): Promise<string> {
 }
 
 export function VoiceClonePage({ auth, onChanged }: { auth: AuthSnapshot; onChanged: () => Promise<void> }) {
-  const { t } = usePreferences();
+  const { locale, t } = usePreferences();
   const [file, setFile] = useState<File | null>(null);
   const [originalUrl, setOriginalUrl] = useState<string | null>(null);
-  const [referenceText, setReferenceText] = useState("你看我新买的这件T恤咋样？才几十块钱，感觉质量还挺好的。");
+  const [referenceText, setReferenceText] = useState(locale === "zh"
+    ? "你看我新买的这件T恤咋样？才几十块钱，感觉质量还挺好的。"
+    : "What do you think of this T-shirt I just bought? It only cost a few dollars, and the quality feels pretty good.");
   const [language, setLanguage] = useState("zh");
-  const [name, setName] = useState("我的声音");
+  const [name, setName] = useState(locale === "zh" ? "我的声音" : "My voice");
   const [description, setDescription] = useState("");
   const [authorized, setAuthorized] = useState(false);
   const [confirmPaid, setConfirmPaid] = useState(false);
@@ -39,7 +41,9 @@ export function VoiceClonePage({ auth, onChanged }: { auth: AuthSnapshot; onChan
   const [recordSeconds, setRecordSeconds] = useState(0);
   const [preview, setPreview] = useState<VoiceClonePreviewResponse | null>(null);
   const [created, setCreated] = useState<CustomVoiceRecord | null>(null);
-  const [testText, setTestText] = useState("然后当时让我觉得，哇，原来我可以找到自己之后，我可以专注于自己的内心，去去创造很多东西。所以那个时候，那个展览其实非常打开我，一个一个眼界的一个世界，我内心非常的触动。");
+  const [testText, setTestText] = useState(locale === "zh"
+    ? "然后当时让我觉得，哇，原来我可以找到自己之后，我可以专注于自己的内心，去去创造很多东西。所以那个时候，那个展览其实非常打开我，一个一个眼界的一个世界，我内心非常的触动。"
+    : "At that moment I thought, wow, after finding myself I could focus on my inner world and create so many things. That exhibition opened up a whole new world for me, and I was deeply moved.");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const recorderRef = useRef<WavRecorder | null>(null);
@@ -79,11 +83,11 @@ export function VoiceClonePage({ auth, onChanged }: { auth: AuthSnapshot; onChan
     if (!next) return;
     const extension = next.name.split(".").pop()?.toLowerCase();
     if (extension !== "mp3" && extension !== "wav") {
-      setError(t("音色克隆仅支持 mp3、wav 参考音频。"));
+      setError("音色克隆仅支持 mp3、wav 参考音频。");
       return;
     }
     if (next.size > 128 * 1024 * 1024) {
-      setError(t("参考音频必须小于 128 MB。"));
+      setError("参考音频必须小于 128 MB。");
       return;
     }
     setFile(next);
@@ -101,7 +105,7 @@ export function VoiceClonePage({ auth, onChanged }: { auth: AuthSnapshot; onChan
       setRecordSeconds(0);
       setRecording(true);
     } catch {
-      setError(t("无法开始录音，请检查麦克风权限。"));
+      setError("无法开始录音，请检查麦克风权限。");
     }
   }
 
@@ -113,14 +117,14 @@ export function VoiceClonePage({ auth, onChanged }: { auth: AuthSnapshot; onChan
       const result = await recorder.stop();
       recorderRef.current = null;
       if (result.duration < 5) {
-        setError(t("录音至少需要 5 秒。"));
+        setError("录音至少需要 5 秒。");
         return;
       }
       setFile(result.file);
       setPreview(null);
       setCreated(null);
     } catch {
-      setError(t("录音保存失败，请重试。"));
+      setError("录音保存失败，请重试。");
     }
   }
 
@@ -129,19 +133,19 @@ export function VoiceClonePage({ auth, onChanged }: { auth: AuthSnapshot; onChan
     setError(null);
     if (created) return;
     if (!file) {
-      setError(t("请选择或录制参考音频。"));
+      setError("请选择或录制参考音频。");
       return;
     }
     if (!name.trim()) {
-      setError(t("请填写音色名称。"));
+      setError("请填写音色名称。");
       return;
     }
     if (!authorized) {
-      setError(t("请确认拥有此声音的权利并同意服务条款。"));
+      setError("请确认拥有此声音的权利并同意服务条款。");
       return;
     }
     if (paid && !confirmPaid) {
-      setError(t("按量付费可能产生真实费用；生成前需要勾选确认。"));
+      setError("按量付费可能产生真实费用；生成前需要勾选确认。");
       return;
     }
     setBusy(true);
@@ -184,7 +188,7 @@ export function VoiceClonePage({ auth, onChanged }: { auth: AuthSnapshot; onChan
     if (!created) return;
     setError(null);
     if (paid && !confirmPaid) {
-      setError(t("按量付费可能产生真实费用；生成前需要勾选确认。"));
+      setError("按量付费可能产生真实费用；生成前需要勾选确认。");
       return;
     }
     setBusy(true);
@@ -223,8 +227,8 @@ export function VoiceClonePage({ auth, onChanged }: { auth: AuthSnapshot; onChan
             <select value={language} onChange={(event) => setLanguage(event.target.value)}>
               <option value="zh">🇨🇳 {t("中文")}</option>
               <option value="en">🇺🇸 English</option>
-              <option value="ja">🇯🇵 日本語</option>
-              <option value="ko">🇰🇷 한국어</option>
+              <option value="ja">🇯🇵 {t("日语")}</option>
+              <option value="ko">🇰🇷 {t("韩语")}</option>
             </select>
           </label>
           <label className="field">
@@ -269,7 +273,7 @@ export function VoiceClonePage({ auth, onChanged }: { auth: AuthSnapshot; onChan
               {t("我确认拥有此声音的权利，并同意服务条款。")}
             </label>
             {paid ? <label className="check-field paid-confirm"><input type="checkbox" checked={confirmPaid} onChange={(event) => setConfirmPaid(event.target.checked)} />{t("我确认当前为按量付费渠道，本次克隆可能产生真实费用。")}</label> : null}
-            <ErrorMessage error={error} fallback={preview ? t("创建克隆音色失败。") : t("克隆试听失败。")} />
+            <ErrorMessage error={error} fallback={preview ? "创建克隆音色失败。" : "克隆试听失败。"} />
             <div className="submit-row">
               <button className="button primary" type="submit" disabled={busy || !file || !authorized || recording || Boolean(created)}>
                 {busy

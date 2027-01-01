@@ -289,7 +289,7 @@ describe("TTS upstream streaming", () => {
         type: "tts.create",
         data: {
           session_id: "session-1",
-          voice_id: "nuanxinlizi",
+          voice_id: "lively-girl",
           response_format: "mp3",
           sample_rate: 24000,
           speed_ratio: 1,

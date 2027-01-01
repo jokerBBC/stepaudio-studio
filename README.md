@@ -10,6 +10,8 @@ StepAudio Studio 是一个可导入 Step Code 桌面端的独立插件。M3 提�
 - 本地 WebUI：语音合成、场景音频、音乐创作、语音识别、音色库、声音设计、声音克隆、播放下载、历史与设置。
 - TTS 支持上游 SSE / WebSocket 流式合成，WebUI 可在音频到达时增量播放，并在完成后原子保存完整文件。
 - 暖色主题、中英双语、历史分类筛选、歌词结构标签快捷插入。
+- 类型安全中英文词典、动态参数/日期/时长/字节格式化与结构化错误翻译，切换语言无需刷新。
+- 默认音色库按账号区域过滤：国内 73 个、国际 7 个官方音色；支持场景/情绪下拉筛选、收藏筛选和免生成官方试听，缺失试听可使用本地默认试听缓存。
 - 生成页展示当前模型，悬停查看国内/海外价格；ASR 支持 Max 与标准模型切换。
 - 默认复用 Step Code 登录态并自动识别账号区域；同一账号的 Step Plan 与按量付费复用该区域 Key，但必须显式切换渠道。
 - 音频原子写入、元数据 sidecar、音乐任务持久化、转写记录、路径包含关系校验和密钥不回传。
@@ -36,7 +38,7 @@ npm run package
 npm run verify:package
 ```
 
-`npm run package` 会在 `releases/` 目录生成 `stepaudio-studio-0.3.6.zip`。ZIP 只包含运行所需文件，不包含源码、测试、`node_modules`、`.env`、缓存、凭据或生成音频。
+`npm run package` 会在 `releases/` 目录生成 `stepaudio-studio-0.4.1.zip`。ZIP 只包含运行所需文件，不包含源码、测试、`node_modules`、`.env`、缓存、凭据或生成音频。
 
 打包脚本使用 Python 3 标准库；插件运行本身不需要 Python。
 `verify:package` 会把 ZIP 解压到干净临时目录，并在没有 `node_modules` 的发布产物上重新运行 MCP 与 WebUI 冒烟测试。
@@ -50,7 +52,7 @@ GitHub Actions 会在 Ubuntu 和 Windows 上使用 Node.js 20 和 26 自动运�
 ## 本地导入 Step Code
 
 1. 打开 Step Code 桌面端 →「插件」→「新建/导入插件」。
-2. 选择 `releases/stepaudio-studio-0.3.6.zip`，确认来源和权限。
+2. 选择 `releases/stepaudio-studio-0.4.1.zip`，确认来源和权限。
 3. 重启 Step Code，使 MCP 服务重新加载。
 4. 在 `/mcp` 中确认 `stepaudio-studio` 已连接。
 5. 新建对话，选择 `stepaudio-studio` Skill。

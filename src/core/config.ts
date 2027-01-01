@@ -109,7 +109,7 @@ function defaultConfig(): StudioConfig {
     region: "auto",
     outputDir: path.join(homedir(), ".stepaudio-studio", "artifacts"),
     defaults: {
-      voice: "nuanxinlizi",
+      voice: "lively-girl",
       responseFormat: "mp3",
       sampleRate: 24000,
     },
@@ -189,7 +189,7 @@ export class ConfigStore {
 
   async publicConfig(credentialStored: boolean): Promise<PublicConfig> {
     const config = this.get();
-    return { ...config, version: "0.3.6", credentialStored };
+    return { ...config, version: "0.4.1", credentialStored };
   }
 }
 

@@ -6,6 +6,7 @@ import { ErrorMessage } from "../components/ErrorMessage";
 import { ModelPicker } from "../components/ModelPicker";
 import { GEN_MODEL_OPTIONS } from "../models";
 import { usePreferences } from "../preferences";
+import { translateWarnings } from "../i18n";
 
 interface RoleRow {
   id: string;
@@ -24,33 +25,58 @@ interface ScriptRow {
 const examples = [
   {
     name: "雨夜便利店",
+    nameEn: "Rainy convenience store",
     instruction: "雨夜便利店，门口风铃与雨声，温暖安静。",
+    instructionEn: "A convenience store on a rainy night, with a doorbell and rain, warm and quiet.",
     roles: [{ name: "店员", description: "年轻女声，亲切自然，语速稍慢" }],
+    rolesEn: [{ name: "Clerk", description: "Young female voice, warm and natural, slightly slow" }],
     scripts: [
       { type: "sound" as const, text: "[雨声与店门风铃]" },
       { type: "dialogue" as const, speaker: "店员", text: "（轻声）欢迎光临，今天辛苦了。" },
     ],
+    scriptsEn: [
+      { type: "sound" as const, text: "[Rain and the convenience store doorbell]" },
+      { type: "dialogue" as const, speaker: "Clerk", text: "(Softly) Welcome. You must be tired today." },
+    ],
   },
   {
     name: "午夜机坪",
+    nameEn: "Midnight apron",
     instruction: "夜间机场停机坪，引擎低鸣，专业冷静。",
+    instructionEn: "An airport apron at midnight, engines humming, professional and calm.",
     roles: [
       { name: "地勤", description: "干练男声，语速快，略提高音量" },
       { name: "机长", description: "沉稳男声，带无线电电子压缩感" },
+    ],
+    rolesEn: [
+      { name: "Ground crew", description: "Capable male voice, fast pace, slightly raised volume" },
+      { name: "Captain", description: "Steady male voice with a compressed radio effect" },
     ],
     scripts: [
       { type: "sound" as const, text: "[客机 APU 高频呜鸣与牵引车引擎]" },
       { type: "dialogue" as const, speaker: "地勤", text: "（对着通话器）检查完毕，可以推出。" },
       { type: "dialogue" as const, speaker: "机长", text: "（无线电话音）收到，请求后推许可。" },
     ],
+    scriptsEn: [
+      { type: "sound" as const, text: "[Aircraft APU high-frequency hum and tug engine]" },
+      { type: "dialogue" as const, speaker: "Ground crew", text: "(Into the radio) Checks complete. Ready for pushback." },
+      { type: "dialogue" as const, speaker: "Captain", text: "(Radio) Copy. Request pushback clearance." },
+    ],
   },
   {
     name: "地铁站",
+    nameEn: "Subway station",
     instruction: "晚高峰地铁站，人群嘈杂，广播清晰。",
+    instructionEn: "A crowded subway station at rush hour, with a clear announcement.",
     roles: [{ name: "广播", description: "标准女声，字正腔圆，略带空间混响" }],
+    rolesEn: [{ name: "Announcement", description: "Standard female voice, clear diction, slight spatial reverb" }],
     scripts: [
       { type: "sound" as const, text: "[地铁进站呼啸与人流嘈杂]" },
       { type: "dialogue" as const, speaker: "广播", text: "（车站广播）列车即将进站，请站在安全线后。" },
+    ],
+    scriptsEn: [
+      { type: "sound" as const, text: "[Subway arrival roar and crowd noise]" },
+      { type: "dialogue" as const, speaker: "Announcement", text: "(Station announcement) The train is arriving. Please stay behind the safety line." },
     ],
   },
 ];
@@ -72,11 +98,11 @@ export function GenPage({
   onOpenDesign: () => void;
   onOpenLibrary: () => void;
 }) {
-  const { t } = usePreferences();
-  const [instruction, setInstruction] = useState(examples[0]!.instruction);
-  const [roles, setRoles] = useState<RoleRow[]>(examples[0]!.roles.map((role) => ({ ...role, id: rowId(), presetId: "" })));
+  const { locale, t } = usePreferences();
+  const [instruction, setInstruction] = useState(locale === "zh" ? examples[0]!.instruction : examples[0]!.instructionEn);
+  const [roles, setRoles] = useState<RoleRow[]>((locale === "zh" ? examples[0]!.roles : examples[0]!.rolesEn).map((role) => ({ ...role, id: rowId(), presetId: "" })));
   const [scripts, setScripts] = useState<ScriptRow[]>(
-    examples[0]!.scripts.map((script) => ({ ...script, id: rowId(), speaker: "speaker" in script ? script.speaker : "" })),
+    (locale === "zh" ? examples[0]!.scripts : examples[0]!.scriptsEn).map((script) => ({ ...script, id: rowId(), speaker: "speaker" in script ? script.speaker : "" })),
   );
   const [responseFormat, setResponseFormat] = useState("mp3");
   const [speed, setSpeed] = useState(1);
@@ -88,7 +114,7 @@ export function GenPage({
   const [confirmPaid, setConfirmPaid] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string[] | null>(null);
   const [latest, setLatest] = useState<ArtifactMetadata | null>(null);
 
   const roleCharacters = roles.reduce((total, role) => total + Array.from(role.name).length + Array.from(role.description).length, 0);
@@ -99,9 +125,9 @@ export function GenPage({
   function loadExample(index: number) {
     const example = examples[index];
     if (!example) return;
-    setInstruction(example.instruction);
-    setRoles(example.roles.map((role) => ({ ...role, id: rowId(), presetId: "" })));
-    setScripts(example.scripts.map((script) => ({ ...script, id: rowId(), speaker: "speaker" in script ? script.speaker : "" })));
+    setInstruction(locale === "zh" ? example.instruction : example.instructionEn);
+    setRoles((locale === "zh" ? example.roles : example.rolesEn).map((role) => ({ ...role, id: rowId(), presetId: "" })));
+    setScripts((locale === "zh" ? example.scripts : example.scriptsEn).map((script) => ({ ...script, id: rowId(), speaker: "speaker" in script ? script.speaker : "" })));
   }
 
   function updateRole(id: string, patch: Partial<RoleRow>) {
@@ -184,7 +210,7 @@ export function GenPage({
       const result = await generateGen(payload);
       setLatest(result.artifact);
       onGenerated([result.artifact]);
-      if (result.warnings.length) setNotice(result.warnings.join("；"));
+      if (result.warnings.length) setNotice(result.warnings);
     } catch (caught) {
       setError(caught);
     } finally {
@@ -203,7 +229,7 @@ export function GenPage({
         <div className="page-heading-actions">
           <div className="example-buttons">
             {examples.map((example, index) => (
-              <button key={example.name} type="button" className="button secondary" onClick={() => loadExample(index)}>{example.name}</button>
+              <button key={example.name} type="button" className="button secondary" onClick={() => loadExample(index)}>{locale === "zh" ? example.name : example.nameEn}</button>
             ))}
           </div>
           <div className="inline-actions">
@@ -235,8 +261,8 @@ export function GenPage({
                       {presetRoles.map((voice) => <option key={voice.id} value={voice.id}>{voice.name}</option>)}
                     </select>
                   </label>
-                  <label className="field"><span>角色 {index + 1}</span><input value={role.name} maxLength={20} onChange={(event) => updateRole(role.id, { presetId: "", name: event.target.value })} placeholder="例如：店员" /></label>
-                  <label className="field"><span>{t("音色描述")}</span><input value={role.description} onChange={(event) => updateRole(role.id, { presetId: "", description: event.target.value })} placeholder="年轻女声，亲切自然" /></label>
+                  <label className="field"><span>{t("角色 {index}", { index: index + 1 })}</span><input value={role.name} maxLength={20} onChange={(event) => updateRole(role.id, { presetId: "", name: event.target.value })} placeholder={t("例如：店员")} /></label>
+                  <label className="field"><span>{t("音色描述")}</span><input value={role.description} onChange={(event) => updateRole(role.id, { presetId: "", description: event.target.value })} placeholder={t("年轻女声，亲切自然")} /></label>
                   <button type="button" className="icon-button danger" onClick={() => setRoles((current) => current.filter((item) => item.id !== role.id))}>×</button>
                 </div>
               ))}
@@ -294,7 +320,7 @@ export function GenPage({
 
             {paid ? <label className="check-field paid-confirm"><input type="checkbox" checked={confirmPaid} onChange={(event) => setConfirmPaid(event.target.checked)} />{t("我确认当前为按量付费渠道，本次生成可能产生真实费用。")}</label> : null}
             <ErrorMessage error={error} fallback="场景音频生成失败。" />
-            {notice ? <p className="message notice">{notice}</p> : null}
+            {notice ? <p className="message notice">{translateWarnings(locale, notice)}</p> : null}
             <div className="submit-row">
               <button className="button primary" type="submit" disabled={busy || !auth.configured}>{busy ? t("正在生成场景音频…") : t("生成场景音频")}</button>
               <ModelPicker options={GEN_MODEL_OPTIONS} value="stepaudio-3-gen" disabled={busy || !auth.configured} />

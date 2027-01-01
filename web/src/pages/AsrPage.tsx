@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { AuthSnapshot, TranscriptRecord } from "../../../src/shared/types";
 import { loadTranscripts, transcribeAudio } from "../api";
-import { formatDate } from "../components/ArtifactPlayer";
+import { formatDate } from "../i18n";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { ModelPicker } from "../components/ModelPicker";
 import { ASR_MODEL_OPTIONS } from "../models";
@@ -28,7 +28,7 @@ function formatTime(seconds: number): string {
 }
 
 export function AsrPage({ auth }: { auth: AuthSnapshot }) {
-  const { locale, t } = usePreferences();
+  const { locale, t, translateText } = usePreferences();
   const [file, setFile] = useState<File | null>(null);
   const [model, setModel] = useState("stepaudio-3-asr-max");
   const [language, setLanguage] = useState("zh");
@@ -201,7 +201,7 @@ export function AsrPage({ auth }: { auth: AuthSnapshot }) {
             </div>
 
             <label className="field"><span>{t("语言")}</span><input value={language} onChange={(event) => setLanguage(event.target.value)} placeholder="zh / en" /></label>
-            <label className="field"><span>{t("热词（逗号分隔）")}</span><input value={hotwords} onChange={(event) => setHotwords(event.target.value)} placeholder="StepAudio, 阶跃星辰" /></label>
+            <label className="field"><span>{t("热词（逗号分隔）")}</span><input value={hotwords} onChange={(event) => setHotwords(event.target.value)} placeholder={t("StepAudio, 阶跃星辰")} /></label>
 
             <details className="advanced">
               <summary>{t("高级参数")}</summary>
@@ -219,7 +219,7 @@ export function AsrPage({ auth }: { auth: AuthSnapshot }) {
 
             {paid ? <label className="check-field paid-confirm"><input type="checkbox" checked={confirmPaid} onChange={(event) => setConfirmPaid(event.target.checked)} />{t("我确认当前为按量付费渠道，本次转写可能产生真实费用。")}</label> : null}
             <ErrorMessage error={error} fallback="语音识别失败。" />
-            {notice ? <p className="message notice">{notice}</p> : null}
+            {notice ? <p className="message notice">{translateText(notice)}</p> : null}
             <div className="submit-row">
               <button className="button primary" type="submit" disabled={busy || !auth.configured}>{busy ? t("正在转写…") : t("开始转写")}</button>
               <ModelPicker options={ASR_MODEL_OPTIONS} value={model} onChange={setModel} disabled={busy || !auth.configured} />
@@ -231,7 +231,7 @@ export function AsrPage({ auth }: { auth: AuthSnapshot }) {
           <div className="panel-title"><h2>{t("转写结果")}</h2>{latest ? <span className="muted">{latest.model}</span> : null}</div>
           {latest ? (
             <div className="transcript-result">
-              <p className="transcript-text">{latest.text || "（空文本）"}</p>
+              <p className="transcript-text">{latest.text || t("（空文本）")}</p>
               <div className="inline-actions">
                 <button type="button" className="button secondary" onClick={() => void copyText(latest.text)}>{t("复制文本")}</button>
                 <button type="button" className="button secondary" onClick={() => downloadText(latest)}>{t("下载 TXT")}</button>
@@ -253,7 +253,7 @@ export function AsrPage({ auth }: { auth: AuthSnapshot }) {
             <h3>{t("转写历史")}</h3>
             {history.length ? history.map((record) => (
               <button key={record.id} type="button" className="transcript-row" onClick={() => setLatest(record)}>
-                <div><strong>{record.sourceName}</strong><p>{record.text || "（空文本）"}</p><small>{formatDate(record.createdAt, locale)} · {record.language}</small></div>
+                <div><strong>{record.sourceName}</strong><p>{record.text || t("（空文本）")}</p><small>{formatDate(locale, record.createdAt)} · {record.language}</small></div>
               </button>
             )) : <p className="hint">{t("暂无转写记录。")}</p>}
           </div>

@@ -58,6 +58,9 @@ export class Studio {
   readonly customVoices: CustomVoiceStore;
   readonly voiceTools: VoiceTools;
   readonly #env: NodeJS.ProcessEnv;
+  readonly #fetchImpl: typeof fetch;
+  readonly #officialPreviewCache = new Map<string, { bytes: Buffer; mimeType: string; expiresAt: number }>();
+  #officialPreviewCacheBytes = 0;
 
   constructor(options: {
     home?: string;
@@ -66,6 +69,7 @@ export class Studio {
     webSocketFactory?: TtsWebSocketFactory;
   } = {}) {
     this.#env = options.env ?? process.env;
+    this.#fetchImpl = options.fetchImpl ?? fetch;
     this.config = new ConfigStore(options.home);
     this.credentials = new CredentialStore(this.config.credentialsPath);
     this.previews = new VoicePreviewStore(this.config.home);
@@ -163,7 +167,12 @@ export class Studio {
   ) {
     const parsed = ttsInputSchema.safeParse(input);
     if (!parsed.success) throw this.validationError(parsed.error);
-    return this.client.synthesize(this.toTtsInput(parsed.data), signal, stream);
+    const ttsInput = this.toTtsInput(parsed.data);
+    const region = this.authSnapshot().region;
+    if (this.voices.contains(ttsInput.voice) && !this.voices.get(ttsInput.voice, region)) {
+      throw new StudioError("INVALID_INPUT", "该官方音色 ID 在当前区域不可用，请手动选择其他音色。");
+    }
+    return this.client.synthesize(ttsInput, signal, stream);
   }
 
   async generateGen(input: unknown, signal?: AbortSignal) {
@@ -370,7 +379,7 @@ export class Studio {
   listVoices(input: unknown = {}): Voice[] {
     const parsed = voicesQuerySchema.safeParse(input);
     if (!parsed.success) throw this.validationError(parsed.error);
-    const builtins = this.voices.list(parsed.data.query).map((voice) => ({
+    const builtins = this.voices.list(parsed.data.query, this.authSnapshot().region).map((voice) => ({
       ...voice,
       usableForTts: true,
       previewAvailable: this.previews.has(voice.id),
@@ -378,7 +387,10 @@ export class Studio {
     const custom = this.customVoices.list()
       .filter((voice) => {
         const query = parsed.data.query?.toLocaleLowerCase();
-        return !query || [voice.id, voice.upstreamId, voice.name, voice.description, voice.source]
+        const sourceTags = voice.source === "designed"
+          ? ["voice-design", "声音设计", "voice design"]
+          : ["voice-clone", "声音克隆", "voice clone"];
+        return !query || [voice.id, voice.upstreamId, voice.name, voice.description, voice.source, voice.language, ...sourceTags]
           .filter(Boolean)
           .join(" ")
           .toLocaleLowerCase()
@@ -390,13 +402,97 @@ export class Studio {
         name: voice.name,
         description: voice.description,
         languages: [voice.language],
-        tags: [voice.source === "designed" ? "声音设计" : "声音克隆"],
+        tags: [voice.source === "designed" ? "voice-design" : "voice-clone"],
         sampleText: voice.sampleText,
         source: voice.source,
         usableForTts: voice.usableForTts,
         previewAvailable: this.previews.has(voice.id),
       }));
     return [...builtins, ...custom];
+  }
+
+  async officialVoicePreview(id: string, signal?: AbortSignal): Promise<{ bytes: Buffer; mimeType: string }> {
+    const region = this.authSnapshot().region;
+    const cacheKey = `${region}:${id}`;
+    const cached = this.#officialPreviewCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) return { bytes: cached.bytes, mimeType: cached.mimeType };
+    if (cached) {
+      this.#officialPreviewCache.delete(cacheKey);
+      this.#officialPreviewCacheBytes -= cached.bytes.length;
+    }
+    const previewUrl = this.voices.officialPreviewUrl(id, region);
+    if (!previewUrl) throw new StudioError("ARTIFACT_NOT_FOUND", "该音色没有可用的官方试听。");
+    let url: URL;
+    try {
+      url = new URL(previewUrl);
+    } catch (error) {
+      throw new StudioError("INVALID_CONFIG", "官方试听地址无效。", { cause: error });
+    }
+    const allowedHosts = new Set([
+      "static-openapi.stepfun.com",
+      "static-openapi.stepfun.ai",
+      "platform.stepfun.com",
+      "platform.stepfun.ai",
+    ]);
+    if (url.protocol !== "https:" || !allowedHosts.has(url.hostname) || url.port || url.username || url.password) {
+      throw new StudioError("INVALID_CONFIG", "官方试听地址不在允许列表内。");
+    }
+    try {
+      const response = await this.#fetchImpl(url, {
+        redirect: "error",
+        signal: AbortSignal.any([AbortSignal.timeout(15_000), ...(signal ? [signal] : [])]),
+      });
+      const cancelBody = async () => {
+        await response.body?.cancel().catch(() => undefined);
+      };
+      if (!response.ok) {
+        await cancelBody();
+        throw new Error(`official preview HTTP ${response.status}`);
+      }
+      const mimeType = response.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() ?? "";
+      if (!["audio/mpeg", "audio/wav", "audio/flac", "audio/ogg", "audio/mp4", "audio/aac", "audio/webm", "audio/opus"].includes(mimeType)) {
+        await cancelBody();
+        throw new Error("official preview content type is not allowed audio");
+      }
+      const length = Number(response.headers.get("content-length") ?? "0");
+      if (Number.isFinite(length) && length > 10 * 1024 * 1024) {
+        await cancelBody();
+        throw new StudioError("RESULT_TOO_LARGE", "官方试听音频超过 10 MB。");
+      }
+      if (!response.body) throw new Error("official preview response body is empty");
+      const reader = response.body.getReader();
+      const chunks: Uint8Array[] = [];
+      let total = 0;
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          total += value.byteLength;
+          if (total > 10 * 1024 * 1024) {
+            await reader.cancel();
+            throw new StudioError("RESULT_TOO_LARGE", "官方试听音频超过 10 MB。");
+          }
+          chunks.push(value);
+        }
+      } finally {
+        reader.releaseLock();
+      }
+      const bytes = Buffer.concat(chunks, total);
+      this.#officialPreviewCache.set(cacheKey, { bytes, mimeType, expiresAt: Date.now() + 300_000 });
+      this.#officialPreviewCacheBytes += bytes.length;
+      while (this.#officialPreviewCache.size > 32 || this.#officialPreviewCacheBytes > 64 * 1024 * 1024) {
+        const oldest = this.#officialPreviewCache.keys().next().value as string | undefined;
+        if (!oldest) break;
+        const entry = this.#officialPreviewCache.get(oldest)!;
+        this.#officialPreviewCache.delete(oldest);
+        this.#officialPreviewCacheBytes -= entry.bytes.length;
+      }
+      return { bytes, mimeType };
+    } catch (error) {
+      if (error instanceof StudioError) throw error;
+      if (signal?.aborted) throw new StudioError("CANCELLED", "官方试听请求已取消。", { cause: error });
+      throw new StudioError("UPSTREAM_UNAVAILABLE", "官方试听暂时不可用。", { cause: error });
+    }
   }
 
   async listArtifacts(): Promise<ArtifactMetadata[]> {

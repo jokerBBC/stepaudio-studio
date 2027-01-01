@@ -1,29 +1,2501 @@
-[
-  {
-    "id": "nuanxinlizi",
-    "name": "暖心栗子",
-    "description": "温暖、自然的中文女声，适合欢迎语、旁白与内容朗读。",
-    "languages": ["zh"],
-    "tags": ["温暖", "自然", "旁白"],
-    "sampleText": "欢迎来到 StepAudio 工作台，希望今天创作顺利。",
-    "source": "builtin"
+{
+  "source": {
+    "domestic": "https://platform.stepfun.com/docs/zh/guides/developer/tts#官方音色清单",
+    "overseas": "https://platform.stepfun.ai/docs/en/guides/developer/tts#system-voice-id-list",
+    "retrievedAt": "2027-01-01"
   },
-  {
-    "id": "kailangqingnian",
-    "name": "开朗青年",
-    "description": "明亮、有活力的中文青年音色，适合介绍、播报与轻松内容。",
-    "languages": ["zh"],
-    "tags": ["开朗", "活力", "播报"],
-    "sampleText": "你好，很高兴和你一起开始今天的创作。",
-    "source": "builtin"
-  },
-  {
-    "id": "linjiagege",
-    "name": "邻家哥哥",
-    "description": "亲切、松弛的中文男声，适合故事、对话与日常叙述。",
-    "languages": ["zh"],
-    "tags": ["亲切", "松弛", "故事"],
-    "sampleText": "慢慢来，我们先把这段故事讲完。",
-    "source": "builtin"
-  }
-]
+  "voices": [
+    {
+      "id": "qingshunvsheng",
+      "regions": {
+        "domestic": {
+          "name": "轻熟女声",
+          "nameEn": "Light Mature Female",
+          "description": "适合语音助手等内容创作。",
+          "descriptionEn": "Recommended for voice assistants.",
+          "languages": [
+            "zh"
+          ],
+          "tags": [
+            "clear",
+            "friendly",
+            "expressive",
+            "professional",
+            "natural"
+          ],
+          "groups": [
+            "assistant",
+            "customer-service",
+            "video",
+            "narration",
+            "conversation"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "语音助手、客服与业务办理、视频配音、口播（解说、新闻）、自然对话"
+          ],
+          "sampleText": "我最近记性是真不行了，昨天想跟你说那个电影来着，就那个，主角是叫，叫什么来着，周星……哦不对不对，是沈腾，沈腾演的那个，哎呀真的是名字到嘴边了就是说不出来。",
+          "previewUrl": "https://platform.stepfun.com/docs/audio/natural-chat/qingshunvsheng.wav"
+        }
+      }
+    },
+    {
+      "id": "tianrunnvsheng",
+      "regions": {
+        "domestic": {
+          "name": "甜润女声",
+          "nameEn": "Sweet Female",
+          "description": "适合语音助手等内容创作。",
+          "descriptionEn": "Recommended for voice assistants.",
+          "languages": [
+            "zh"
+          ],
+          "tags": [
+            "clear",
+            "friendly",
+            "expressive",
+            "natural"
+          ],
+          "groups": [
+            "assistant",
+            "customer-service",
+            "video",
+            "conversation"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "语音助手、客服与业务办理、视频配音、自然对话"
+          ],
+          "sampleText": "我跟你说，那家咖啡店，就…地铁口出来右转，啊不对，左转。他那手冲真好喝。",
+          "previewUrl": "https://platform.stepfun.com/docs/audio/natural-chat/tianrunnvsheng.wav"
+        }
+      }
+    },
+    {
+      "id": "qingjuannvsheng",
+      "regions": {
+        "domestic": {
+          "name": "清隽女声",
+          "nameEn": "Clear Female",
+          "description": "适合语音助手等内容创作。",
+          "descriptionEn": "Recommended for voice assistants.",
+          "languages": [
+            "zh"
+          ],
+          "tags": [
+            "clear",
+            "friendly",
+            "expressive",
+            "professional",
+            "natural"
+          ],
+          "groups": [
+            "assistant",
+            "customer-service",
+            "video",
+            "narration",
+            "conversation"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "语音助手、客服与业务办理、视频配音、口播（解说、新闻）、自然对话"
+          ],
+          "sampleText": "这个天气真的太差了，我哪儿都不想去了都。",
+          "previewUrl": "https://platform.stepfun.com/docs/audio/natural-chat/qingjuannvsheng.wav"
+        }
+      }
+    },
+    {
+      "id": "nuanxinlizi",
+      "regions": {
+        "domestic": {
+          "name": "暖心栗子",
+          "nameEn": "Warm Chestnut",
+          "description": "适合语音助手等内容创作。",
+          "descriptionEn": "Recommended for voice assistants.",
+          "languages": [
+            "zh"
+          ],
+          "tags": [
+            "clear",
+            "friendly",
+            "expressive",
+            "professional",
+            "natural"
+          ],
+          "groups": [
+            "assistant",
+            "customer-service",
+            "video",
+            "narration",
+            "conversation"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "语音助手、客服与业务办理、视频配音、口播（解说、新闻）、自然对话"
+          ],
+          "sampleText": "欢迎来到 StepAudio 工作台，希望今天创作顺利。"
+        }
+      }
+    },
+    {
+      "id": "xiaoyue",
+      "regions": {
+        "domestic": {
+          "name": "小跃",
+          "nameEn": "Xiaoyue",
+          "description": "适合语音助手等内容创作。",
+          "descriptionEn": "Recommended for voice assistants.",
+          "languages": [
+            "zh"
+          ],
+          "tags": [
+            "clear",
+            "friendly",
+            "warm",
+            "expressive",
+            "patient"
+          ],
+          "groups": [
+            "assistant",
+            "customer-service",
+            "companionship",
+            "video",
+            "education",
+            "podcast"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "语音助手、客服与业务办理、教育与培训、情感陪伴、视频配音、电台/播客"
+          ],
+          "sampleText": "欢迎来到 StepAudio 工作台，希望今天创作顺利。"
+        }
+      }
+    },
+    {
+      "id": "elegantgentle-female",
+      "regions": {
+        "domestic": {
+          "name": "气质温婉",
+          "nameEn": "Elegant Gentle",
+          "description": "适合客服与业务办理等内容创作。",
+          "descriptionEn": "Recommended for customer service.",
+          "languages": [
+            "zh"
+          ],
+          "tags": [
+            "friendly",
+            "warm",
+            "patient",
+            "professional"
+          ],
+          "groups": [
+            "customer-service",
+            "companionship",
+            "education",
+            "narration"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "客服与业务办理、口播（解说、新闻）、教育与培训、情感陪伴"
+          ],
+          "sampleText": "您的满意是我们最大的追求，感谢您选择我们的服务。 我完全理解您的情况，让我们一起来看看如何最好地解决这个问题。",
+          "previewUrl": "https://static-openapi.stepfun.com/static/platform-docs/resource/1764232963968_2lpzrh.wav"
+        },
+        "overseas": {
+          "name": "Elegant Gentle",
+          "nameEn": "Elegant Gentle",
+          "description": "适合客服与业务办理等内容创作。",
+          "descriptionEn": "Recommended for customer service.",
+          "languages": [
+            "en"
+          ],
+          "tags": [
+            "friendly",
+            "warm",
+            "patient",
+            "professional"
+          ],
+          "groups": [
+            "customer-service",
+            "companionship",
+            "education",
+            "narration"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "Customer service",
+            "voice-over",
+            "education",
+            "emotional companionship"
+          ],
+          "sampleText": "Welcome to StepAudio Studio. Let's create something great today.",
+          "previewUrl": "https://static-openapi.stepfun.com/static/platform-docs/resource/1764232963968_2lpzrh.wav"
+        }
+      }
+    },
+    {
+      "id": "livelybreezy-female",
+      "regions": {
+        "domestic": {
+          "name": "活力轻快",
+          "nameEn": "Lively Breezy",
+          "description": "适合营销等内容创作。",
+          "descriptionEn": "Recommended for marketing.",
+          "languages": [
+            "zh"
+          ],
+          "tags": [
+            "lively",
+            "warm",
+            "patient"
+          ],
+          "groups": [
+            "marketing",
+            "companionship",
+            "education"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "情感陪伴、教育与培训、营销"
+          ],
+          "sampleText": "我们的在线课程帮助数千人实现了职业突破，下一个成功的就是您！ 精致的设计，贴心的细节，让每一件产品都成为您生活中的艺术品。",
+          "previewUrl": "https://static-openapi.stepfun.com/static/platform-docs/resource/1764227859773_6r0lga.wav"
+        },
+        "overseas": {
+          "name": "Lively Breezy",
+          "nameEn": "Lively Breezy",
+          "description": "适合客服与业务办理等内容创作。",
+          "descriptionEn": "Recommended for customer service.",
+          "languages": [
+            "en"
+          ],
+          "tags": [
+            "friendly",
+            "lively",
+            "warm",
+            "patient"
+          ],
+          "groups": [
+            "customer-service",
+            "marketing",
+            "companionship",
+            "education"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "Emotional companionship",
+            "customer service",
+            "education",
+            "marketing"
+          ],
+          "sampleText": "Welcome to StepAudio Studio. Let's create something great today.",
+          "previewUrl": "https://static-openapi.stepfun.com/static/platform-docs/resource/1764227859773_6r0lga.wav"
+        }
+      }
+    },
+    {
+      "id": "kailangqingnian",
+      "regions": {
+        "domestic": {
+          "name": "开朗青年",
+          "nameEn": "Cheerful Young Man",
+          "description": "适合语音助手等内容创作。",
+          "descriptionEn": "Recommended for voice assistants.",
+          "languages": [
+            "zh"
+          ],
+          "tags": [
+            "clear",
+            "friendly",
+            "expressive",
+            "professional",
+            "natural"
+          ],
+          "groups": [
+            "assistant",
+            "customer-service",
+            "video",
+            "narration",
+            "conversation"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "语音助手、客服与业务办理、视频配音、口播（解说、新闻）、自然对话"
+          ],
+          "sampleText": "欢迎来到 StepAudio 工作台，希望今天创作顺利。"
+        }
+      }
+    },
+    {
+      "id": "linjiagege",
+      "regions": {
+        "domestic": {
+          "name": "邻家哥哥",
+          "nameEn": "Boy Next Door",
+          "description": "适合语音助手等内容创作。",
+          "descriptionEn": "Recommended for voice assistants.",
+          "languages": [
+            "zh"
+          ],
+          "tags": [
+            "clear",
+            "friendly",
+            "expressive",
+            "professional",
+            "natural"
+          ],
+          "groups": [
+            "assistant",
+            "customer-service",
+            "video",
+            "narration",
+            "conversation"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "语音助手、客服与业务办理、视频配音、口播（解说、新闻）、自然对话"
+          ],
+          "sampleText": "欢迎来到 StepAudio 工作台，希望今天创作顺利。"
+        }
+      }
+    },
+    {
+      "id": "zixinnansheng",
+      "regions": {
+        "domestic": {
+          "name": "自信男声",
+          "nameEn": "Confident Male",
+          "description": "适合语音助手等内容创作。",
+          "descriptionEn": "Recommended for voice assistants.",
+          "languages": [
+            "zh"
+          ],
+          "tags": [
+            "clear",
+            "lively",
+            "expressive",
+            "warm",
+            "patient"
+          ],
+          "groups": [
+            "assistant",
+            "marketing",
+            "audiobook",
+            "companionship",
+            "education"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "有声书、情感陪伴、教育与培训、营销、语音助手"
+          ],
+          "sampleText": "欢迎来到 StepAudio 工作台，希望今天创作顺利。"
+        },
+        "overseas": {
+          "name": "Confident Male",
+          "nameEn": "Confident Male",
+          "description": "适合营销等内容创作。",
+          "descriptionEn": "Recommended for marketing.",
+          "languages": [
+            "en"
+          ],
+          "tags": [
+            "lively",
+            "expressive",
+            "warm",
+            "patient"
+          ],
+          "groups": [
+            "marketing",
+            "audiobook",
+            "companionship",
+            "education"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "Audiobook",
+            "emotional companionship",
+            "education",
+            "marketing"
+          ],
+          "sampleText": "Welcome to StepAudio Studio. Let's create something great today."
+        }
+      }
+    },
+    {
+      "id": "wenroushunv",
+      "regions": {
+        "domestic": {
+          "name": "温柔熟女",
+          "nameEn": "Gentle Mature Woman",
+          "description": "适合语音助手等内容创作。",
+          "descriptionEn": "Recommended for voice assistants.",
+          "languages": [
+            "zh"
+          ],
+          "tags": [
+            "clear",
+            "friendly",
+            "patient",
+            "professional",
+            "natural"
+          ],
+          "groups": [
+            "assistant",
+            "customer-service",
+            "education",
+            "narration",
+            "conversation"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "客服与业务办理、口播（解说、新闻）、教育与培训、语音助手、自然对话"
+          ],
+          "sampleText": "您的满意是我们最大的追求，感谢您选择我们的服务。 我完全理解您的情况，让我们一起来看看如何最好地解决这个问题。",
+          "previewUrl": "https://static-openapi.stepfun.com/static/platform-docs/resource/1764233217617_grbf54.wav"
+        }
+      }
+    },
+    {
+      "id": "jingdiannvsheng",
+      "regions": {
+        "domestic": {
+          "name": "经典女声",
+          "nameEn": "Classic Female",
+          "description": "适合客服与业务办理等内容创作。",
+          "descriptionEn": "Recommended for customer service.",
+          "languages": [
+            "zh"
+          ],
+          "tags": [
+            "friendly",
+            "warm"
+          ],
+          "groups": [
+            "customer-service",
+            "companionship"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "客服与业务办理、情感陪伴"
+          ],
+          "sampleText": "您的满意是我们最大的追求，感谢您选择我们的服务。 我完全理解您的情况，让我们一起来看看如何最好地解决这个问题。",
+          "previewUrl": "https://static-openapi.stepfun.com/static/platform-docs/resource/1764233202847_b14wof.wav"
+        }
+      }
+    },
+    {
+      "id": "tianmeinvsheng",
+      "regions": {
+        "domestic": {
+          "name": "甜美女声",
+          "nameEn": "Sweet Female",
+          "description": "适合语音助手等内容创作。",
+          "descriptionEn": "Recommended for voice assistants.",
+          "languages": [
+            "zh"
+          ],
+          "tags": [
+            "clear",
+            "friendly",
+            "warm"
+          ],
+          "groups": [
+            "assistant",
+            "customer-service",
+            "companionship"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "情感陪伴、客服与业务办理、语音助手"
+          ],
+          "sampleText": "您的满意是我们最大的追求，感谢您选择我们的服务。 我完全理解您的情况，让我们一起来看看如何最好地解决这个问题。",
+          "previewUrl": "https://static-openapi.stepfun.com/static/platform-docs/resource/1764233448772_4id5xn.wav"
+        }
+      }
+    },
+    {
+      "id": "yinhejingling",
+      "regions": {
+        "domestic": {
+          "name": "银河精灵",
+          "nameEn": "Galaxy Elf",
+          "description": "适合语音助手等内容创作。",
+          "descriptionEn": "Recommended for voice assistants.",
+          "languages": [
+            "zh"
+          ],
+          "tags": [
+            "clear",
+            "friendly"
+          ],
+          "groups": [
+            "assistant",
+            "customer-service"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "客服与业务办理、语音助手"
+          ],
+          "sampleText": "欢迎来到 StepAudio 工作台，希望今天创作顺利。"
+        }
+      }
+    },
+    {
+      "id": "qingchunshaonv",
+      "regions": {
+        "domestic": {
+          "name": "清纯少女",
+          "nameEn": "Innocent Girl",
+          "description": "适合语音助手等内容创作。",
+          "descriptionEn": "Recommended for voice assistants.",
+          "languages": [
+            "zh"
+          ],
+          "tags": [
+            "clear",
+            "friendly"
+          ],
+          "groups": [
+            "assistant",
+            "customer-service"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "客服与业务办理、语音助手"
+          ],
+          "sampleText": "您的满意是我们最大的追求，感谢您选择我们的服务。 我完全理解您的情况，让我们一起来看看如何最好地解决这个问题。",
+          "previewUrl": "https://static-openapi.stepfun.com/static/platform-docs/resource/1764233506642_dd78q1.wav"
+        }
+      }
+    },
+    {
+      "id": "dushexiaoyu",
+      "regions": {
+        "domestic": {
+          "name": "温和小宇",
+          "nameEn": "Gentle Xiaoyu",
+          "description": "适合客服与业务办理等内容创作。",
+          "descriptionEn": "Recommended for customer service.",
+          "languages": [
+            "zh"
+          ],
+          "tags": [
+            "friendly",
+            "warm",
+            "patient",
+            "professional"
+          ],
+          "groups": [
+            "customer-service",
+            "companionship",
+            "education",
+            "narration"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "口播（解说、新闻）、情感陪伴、客服与业务办理、教育与培训"
+          ],
+          "sampleText": "欢迎来到 StepAudio 工作台，希望今天创作顺利。"
+        }
+      }
+    },
+    {
+      "id": "wenrounansheng",
+      "regions": {
+        "domestic": {
+          "name": "温柔男声",
+          "nameEn": "Gentle Male",
+          "description": "适合客服与业务办理等内容创作。",
+          "descriptionEn": "Recommended for customer service.",
+          "languages": [
+            "zh"
+          ],
+          "tags": [
+            "friendly",
+            "warm",
+            "patient",
+            "professional"
+          ],
+          "groups": [
+            "customer-service",
+            "companionship",
+            "education",
+            "narration"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "口播（解说、新闻）、情感陪伴、客服与业务办理、教育与培训"
+          ],
+          "sampleText": "非常理解您的心情，我们会尽快为您解决这个问题。 您的订单已经处理完成，预计明天下午就能送达，请您注意查收。",
+          "previewUrl": "https://static-openapi.stepfun.com/static/platform-docs/resource/1764233106756_zi400x.wav"
+        }
+      }
+    },
+    {
+      "id": "wenrougongzi",
+      "regions": {
+        "domestic": {
+          "name": "温柔公子",
+          "nameEn": "Gentle Prince",
+          "description": "适合有声书等内容创作。",
+          "descriptionEn": "Recommended for audiobooks.",
+          "languages": [
+            "zh"
+          ],
+          "tags": [
+            "expressive",
+            "warm"
+          ],
+          "groups": [
+            "audiobook",
+            "companionship",
+            "video",
+            "podcast"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "情感陪伴、有声书、视频配音、电台/播客"
+          ],
+          "sampleText": "月光洒在古老的城堡上，远处传来狼群的嚎叫，令人不寒而栗。 他深吸一口气，推开了那扇尘封已久的大门，命运的齿轮开始转动。",
+          "previewUrl": "https://static-openapi.stepfun.com/static/platform-docs/resource/1764231762453_68oj6b.wav"
+        }
+      }
+    },
+    {
+      "id": "naishengtuanzi",
+      "regions": {
+        "domestic": {
+          "name": "奶声团子",
+          "nameEn": "Baby Voice",
+          "description": "适合语音助手等内容创作。",
+          "descriptionEn": "Recommended for voice assistants.",
+          "languages": [
+            "zh"
+          ],
+          "tags": [
+            "clear",
+            "expressive",
+            "warm"
+          ],
+          "groups": [
+            "assistant",
+            "audiobook",
+            "companionship"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "语音助手、情感陪伴、有声书"
+          ],
+          "sampleText": "欢迎来到 StepAudio 工作台，希望今天创作顺利。"
+        }
+      }
+    },
+    {
+      "id": "wenxiuxiaozhe",
+      "regions": {
+        "domestic": {
+          "name": "文秀小哲",
+          "nameEn": "Gentle Xiaozhe",
+          "description": "适合语音助手等内容创作。",
+          "descriptionEn": "Recommended for voice assistants.",
+          "languages": [
+            "zh"
+          ],
+          "tags": [
+            "clear",
+            "expressive",
+            "professional"
+          ],
+          "groups": [
+            "assistant",
+            "audiobook",
+            "video",
+            "narration"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "语音助手、有声书、视频配音、口播（解说、新闻）"
+          ],
+          "sampleText": "欢迎来到 StepAudio 工作台，希望今天创作顺利。"
+        }
+      }
+    },
+    {
+      "id": "chenwenxiaoyan",
+      "regions": {
+        "domestic": {
+          "name": "沉稳小砚",
+          "nameEn": "Steady Xiaoyan",
+          "description": "适合语音助手等内容创作。",
+          "descriptionEn": "Recommended for voice assistants.",
+          "languages": [
+            "zh"
+          ],
+          "tags": [
+            "clear",
+            "expressive"
+          ],
+          "groups": [
+            "assistant",
+            "audiobook"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "语音助手、有声书"
+          ],
+          "sampleText": "欢迎来到 StepAudio 工作台，希望今天创作顺利。"
+        }
+      }
+    },
+    {
+      "id": "ruanmengzaizai",
+      "regions": {
+        "domestic": {
+          "name": "软萌仔仔",
+          "nameEn": "Cute Zaizai",
+          "description": "适合语音助手等内容创作。",
+          "descriptionEn": "Recommended for voice assistants.",
+          "languages": [
+            "zh"
+          ],
+          "tags": [
+            "clear",
+            "expressive"
+          ],
+          "groups": [
+            "assistant",
+            "audiobook"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "语音助手、有声书"
+          ],
+          "sampleText": "欢迎来到 StepAudio 工作台，希望今天创作顺利。"
+        }
+      }
+    },
+    {
+      "id": "zhaoqixiaoduo",
+      "regions": {
+        "domestic": {
+          "name": "朝气小多",
+          "nameEn": "Lively Xiaoduo",
+          "description": "适合语音助手等内容创作。",
+          "descriptionEn": "Recommended for voice assistants.",
+          "languages": [
+            "zh"
+          ],
+          "tags": [
+            "clear",
+            "natural"
+          ],
+          "groups": [
+            "assistant",
+            "conversation"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "语音助手、自然对话"
+          ],
+          "sampleText": "欢迎来到 StepAudio 工作台，希望今天创作顺利。"
+        }
+      }
+    },
+    {
+      "id": "boyinnansheng",
+      "regions": {
+        "domestic": {
+          "name": "播音男声",
+          "nameEn": "Announcer Male",
+          "description": "适合有声书等内容创作。",
+          "descriptionEn": "Recommended for audiobooks.",
+          "languages": [
+            "zh"
+          ],
+          "tags": [
+            "expressive",
+            "professional"
+          ],
+          "groups": [
+            "audiobook",
+            "narration"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "有声书、口播（解说、新闻）"
+          ],
+          "sampleText": "月光洒在古老的城堡上，远处传来狼群的嚎叫，令人不寒而栗。 他深吸一口气，推开了那扇尘封久的大门，命运的齿轮开始转动。",
+          "previewUrl": "https://static-openapi.stepfun.com/static/platform-docs/resource/1764231898586_yvqsfk.wav"
+        }
+      }
+    },
+    {
+      "id": "jilingshaonv",
+      "regions": {
+        "domestic": {
+          "name": "机灵少女",
+          "nameEn": "Clever Girl",
+          "description": "适合语音助手等内容创作。",
+          "descriptionEn": "Recommended for voice assistants.",
+          "languages": [
+            "zh"
+          ],
+          "tags": [
+            "clear",
+            "expressive",
+            "professional"
+          ],
+          "groups": [
+            "assistant",
+            "audiobook",
+            "narration"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "语音助手、口播（解说、新闻）、有声书"
+          ],
+          "sampleText": "新消息来自张经理：‘项目方案已通过，辛苦了！’ 正在搜索您需要的资料，找到3个相关结果，现在为您展示。",
+          "previewUrl": "https://static-openapi.stepfun.com/static/platform-docs/resource/1764229042857_sbtid3.wav"
+        }
+      }
+    },
+    {
+      "id": "linjiameimei",
+      "regions": {
+        "domestic": {
+          "name": "邻家妹妹",
+          "nameEn": "Girl Next Door",
+          "description": "适合语音助手等内容创作。",
+          "descriptionEn": "Recommended for voice assistants.",
+          "languages": [
+            "zh"
+          ],
+          "tags": [
+            "clear",
+            "expressive",
+            "professional"
+          ],
+          "groups": [
+            "assistant",
+            "video",
+            "narration"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "视频配音、口播（解说、新闻）、语音助手"
+          ],
+          "sampleText": "新消息来自张经理：‘项目方案已通过，辛苦了！’ 正在搜索您需要的资料，找到3个相关结果，现在为您展示。",
+          "previewUrl": "https://static-openapi.stepfun.com/static/platform-docs/resource/1764229220926_vubdhb.wav"
+        }
+      }
+    },
+    {
+      "id": "ruanmengnvsheng",
+      "regions": {
+        "domestic": {
+          "name": "软萌女声",
+          "nameEn": "Cute Female",
+          "description": "适合语音助手等内容创作。",
+          "descriptionEn": "Recommended for voice assistants.",
+          "languages": [
+            "zh"
+          ],
+          "tags": [
+            "clear",
+            "expressive",
+            "warm"
+          ],
+          "groups": [
+            "assistant",
+            "audiobook",
+            "companionship",
+            "video"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "情感陪伴、语音助手、视频配音、有声书"
+          ],
+          "sampleText": "生活中总会有不如意的时候，但美好的事物永远值得期待。 说出来会好受一些，我永远是你忠实的听众和朋友。",
+          "previewUrl": "https://static-openapi.stepfun.com/static/platform-docs/resource/1764229441268_p9xrn8.wav"
+        }
+      }
+    },
+    {
+      "id": "yuanqishaonv",
+      "regions": {
+        "domestic": {
+          "name": "元气少女",
+          "nameEn": "Energetic Girl",
+          "description": "适合语音助手等内容创作。",
+          "descriptionEn": "Recommended for voice assistants.",
+          "languages": [
+            "zh"
+          ],
+          "tags": [
+            "clear",
+            "warm"
+          ],
+          "groups": [
+            "assistant",
+            "companionship"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "情感陪伴、语音助手"
+          ],
+          "sampleText": "花园里的玫瑰在晨露中绽放，散发着淡淡的香气，宛如少女的脸颊。 她轻轻抚摸着那本旧日记，泪水模糊了字迹，回忆如潮水般涌来。",
+          "previewUrl": "https://static-openapi.stepfun.com/static/platform-docs/resource/1764231810865_xiz5jk.wav"
+        }
+      }
+    },
+    {
+      "id": "lengyanyujie",
+      "regions": {
+        "domestic": {
+          "name": "冷艳御姐",
+          "nameEn": "Cool Mature Woman",
+          "description": "适合有声书等内容创作。",
+          "descriptionEn": "Recommended for audiobooks.",
+          "languages": [
+            "zh"
+          ],
+          "tags": [
+            "expressive"
+          ],
+          "groups": [
+            "audiobook",
+            "video"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "视频配音、有声书"
+          ],
+          "sampleText": "细腻的手工，精致的工艺，每一件作品都承载着匠人的心血与智慧。 美食是文化的载体，味蕾的记忆，让我们开启这段舌尖上的旅程。",
+          "previewUrl": "https://static-openapi.stepfun.com/static/platform-docs/resource/1764228563074_mkfaxu.wav"
+        }
+      }
+    },
+    {
+      "id": "qinqienvsheng",
+      "regions": {
+        "domestic": {
+          "name": "亲切女声",
+          "nameEn": "Friendly Female",
+          "description": "适合语音助手等内容创作。",
+          "descriptionEn": "Recommended for voice assistants.",
+          "languages": [
+            "zh"
+          ],
+          "tags": [
+            "clear",
+            "expressive",
+            "warm",
+            "professional"
+          ],
+          "groups": [
+            "assistant",
+            "audiobook",
+            "companionship",
+            "narration"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "口播（解说、新闻）、情感陪伴、语音助手、有声书"
+          ],
+          "sampleText": "早上好呀，今天天气真不错，适合出去走走。 观众朋友们，大家好！欢迎收看今天的新闻播报。",
+          "previewUrl": "https://static-openapi.stepfun.com/static/platform-docs/resource/1764230361427_d9rn3n.wav"
+        }
+      }
+    },
+    {
+      "id": "wenrounvsheng",
+      "regions": {
+        "domestic": {
+          "name": "温柔女声",
+          "nameEn": "Gentle Female",
+          "description": "适合有声书等内容创作。",
+          "descriptionEn": "Recommended for audiobooks.",
+          "languages": [
+            "zh"
+          ],
+          "tags": [
+            "expressive",
+            "warm"
+          ],
+          "groups": [
+            "audiobook",
+            "companionship"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "有声书、情感陪伴"
+          ],
+          "sampleText": "魔法森林中，精灵们跳着轻盈的舞蹈，星光为她们点亮前路。 她轻轻抚摸着那本旧日记，泪水模糊了字迹，回忆如潮水般涌来。",
+          "previewUrl": "https://static-openapi.stepfun.com/static/platform-docs/resource/1764231734698_puka7d.wav"
+        }
+      }
+    },
+    {
+      "id": "youyanvsheng",
+      "regions": {
+        "domestic": {
+          "name": "优雅女声",
+          "nameEn": "Elegant Female",
+          "description": "适合有声书等内容创作。",
+          "descriptionEn": "Recommended for audiobooks.",
+          "languages": [
+            "zh"
+          ],
+          "tags": [
+            "expressive"
+          ],
+          "groups": [
+            "audiobook",
+            "video"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "视频配音、有声书"
+          ],
+          "sampleText": "在这个快节奏的时代，偶尔慢下来，发现生活中被忽略的美好。 爱与温暖，成长与蜕变，这是一个关于家庭和梦想的动人故事。",
+          "previewUrl": "https://static-openapi.stepfun.com/static/platform-docs/resource/1764228538767_2lkmyq.wav"
+        }
+      }
+    },
+    {
+      "id": "cixingnansheng",
+      "regions": {
+        "domestic": {
+          "name": "磁性男声",
+          "nameEn": "Magnetic Male",
+          "description": "适合有声书等内容创作。",
+          "descriptionEn": "Recommended for audiobooks.",
+          "languages": [
+            "zh"
+          ],
+          "tags": [
+            "expressive",
+            "warm"
+          ],
+          "groups": [
+            "audiobook",
+            "companionship"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "有声书、情感陪伴"
+          ],
+          "sampleText": "月光洒在古老的城堡上，远处传来狼群的嚎叫，令人不寒而栗。 他深吸一口气，推开了那扇尘封已久的大门，命运的齿轮开始转动。",
+          "previewUrl": "https://static-openapi.stepfun.com/static/platform-docs/resource/1764231784986_xvr1ij.wav"
+        }
+      }
+    },
+    {
+      "id": "zhengpaiqingnian",
+      "regions": {
+        "domestic": {
+          "name": "正派青年",
+          "nameEn": "Upright Young Man",
+          "description": "适合营销等内容创作。",
+          "descriptionEn": "Recommended for marketing.",
+          "languages": [
+            "zh"
+          ],
+          "tags": [
+            "lively",
+            "expressive"
+          ],
+          "groups": [
+            "marketing",
+            "audiobook"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "营销、有声书"
+          ],
+          "sampleText": "限时优惠仅剩最后3天！现在购买即可享受买一送一超值福利，错过不再有！ 想象一下，每天清晨被温暖的阳光唤醒，我们的智能窗帘为您开启美好的一天。",
+          "previewUrl": "https://static-openapi.stepfun.com/static/platform-docs/resource/1764227897199_sz9mse.wav"
+        }
+      }
+    },
+    {
+      "id": "qingniandaxuesheng",
+      "regions": {
+        "domestic": {
+          "name": "青年大学生",
+          "nameEn": "College Student",
+          "description": "适合有声书等内容创作。",
+          "descriptionEn": "Recommended for audiobooks.",
+          "languages": [
+            "zh"
+          ],
+          "tags": [
+            "expressive",
+            "professional"
+          ],
+          "groups": [
+            "audiobook",
+            "narration"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "口播（解说、新闻）、有声书"
+          ],
+          "sampleText": "最近在研究一个新课题，感觉超有挑战性，你要一起来研究吗？ 从12月1日起，全区将全面应用医保刷脸支付，这一举措将进一步提升医保服务的便捷性。",
+          "previewUrl": "https://static-openapi.stepfun.com/static/platform-docs/resource/1764228453152_11xqp7.wav"
+        }
+      }
+    },
+    {
+      "id": "ruyananshi",
+      "regions": {
+        "domestic": {
+          "name": "儒雅男士",
+          "nameEn": "Elegant Gentleman",
+          "description": "适合有声书等内容创作。",
+          "descriptionEn": "Recommended for audiobooks.",
+          "languages": [
+            "zh"
+          ],
+          "tags": [
+            "expressive",
+            "warm",
+            "professional"
+          ],
+          "groups": [
+            "audiobook",
+            "companionship",
+            "narration"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "情感陪伴、有声书、口播（解说、新闻）"
+          ],
+          "sampleText": "老人的眼中闪烁着智慧的光芒，缓缓道出那个埋藏千年的秘密。 狂风呼啸，海浪拍打着船舷，水手们紧紧抓住缆绳，与命运抗争。",
+          "previewUrl": "https://static-openapi.stepfun.com/static/platform-docs/resource/1764231706722_cerhao.wav"
+        }
+      }
+    },
+    {
+      "id": "shenchennanyin",
+      "regions": {
+        "domestic": {
+          "name": "深沉男音",
+          "nameEn": "Deep Male",
+          "description": "适合有声书等内容创作。",
+          "descriptionEn": "Recommended for audiobooks.",
+          "languages": [
+            "zh"
+          ],
+          "tags": [
+            "expressive",
+            "warm"
+          ],
+          "groups": [
+            "audiobook",
+            "companionship"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "情感陪伴、有声书"
+          ],
+          "sampleText": "月光洒在古老的城堡上，远处传来狼群的嚎叫，令人不寒而栗。 他深吸一口气，推开了那扇尘封已久的大门，命运的齿轮开始转动。",
+          "previewUrl": "https://static-openapi.stepfun.com/static/platform-docs/resource/1764231909638_diuypc.wav"
+        }
+      }
+    },
+    {
+      "id": "yuanqinansheng",
+      "regions": {
+        "domestic": {
+          "name": "元气男声",
+          "nameEn": "Energetic Young Man",
+          "description": "适合有声书等内容创作。",
+          "descriptionEn": "Recommended for audiobooks.",
+          "languages": [
+            "zh"
+          ],
+          "tags": [
+            "expressive",
+            "professional"
+          ],
+          "groups": [
+            "audiobook",
+            "narration"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "有声书、口播（解说、新闻）"
+          ],
+          "sampleText": "非常理解您的心情，我们会尽快为您解决这个问题。 您的订单已经处理完成，预计明天下午就能送达，请您注意查收。",
+          "previewUrl": "https://static-openapi.stepfun.com/static/platform-docs/resource/1764233516928_rpphje.wav"
+        }
+      }
+    },
+    {
+      "id": "zhixingjiejie",
+      "regions": {
+        "domestic": {
+          "name": "知性姐姐",
+          "nameEn": "Intellectual Woman",
+          "description": "适合语音助手等内容创作。",
+          "descriptionEn": "Recommended for voice assistants.",
+          "languages": [
+            "zh"
+          ],
+          "tags": [
+            "clear",
+            "expressive",
+            "warm",
+            "professional"
+          ],
+          "groups": [
+            "assistant",
+            "audiobook",
+            "companionship",
+            "video",
+            "narration"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "视频配音、口播（解说、新闻）、语音助手、有声书、情感陪伴"
+          ],
+          "sampleText": "您要查询的航班信息已经找到，需要我为您详细说明吗？ 电量不足，建议连接充电器，以保持最佳使用体验。",
+          "previewUrl": "https://static-openapi.stepfun.com/static/platform-docs/resource/1764229251134_r2dv2t.wav"
+        }
+      }
+    },
+    {
+      "id": "shuangkuaijiejie",
+      "regions": {
+        "domestic": {
+          "name": "爽快姐姐",
+          "nameEn": "Brisk Woman",
+          "description": "适合语音助手等内容创作。",
+          "descriptionEn": "Recommended for voice assistants.",
+          "languages": [
+            "zh"
+          ],
+          "tags": [
+            "clear",
+            "professional"
+          ],
+          "groups": [
+            "assistant",
+            "narration"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "口播（解说、新闻）、语音助手"
+          ],
+          "sampleText": "这个项目我来负责，保证完成得漂漂亮亮！ 从12月1日起，全区将全面应用医保刷脸支付，这一举措将进一步提升医保服务的便捷性。",
+          "previewUrl": "https://static-openapi.stepfun.com/static/platform-docs/resource/1764228610601_8ca7fa.wav"
+        }
+      }
+    },
+    {
+      "id": "tianfeifei",
+      "regions": {
+        "domestic": {
+          "name": "田菲菲",
+          "nameEn": "Tian Feifei",
+          "description": "适合有声书等内容创作。",
+          "descriptionEn": "Recommended for audiobooks.",
+          "languages": [
+            "zh"
+          ],
+          "tags": [
+            "expressive",
+            "warm"
+          ],
+          "groups": [
+            "audiobook",
+            "companionship",
+            "video"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "情感陪伴、有声书、视频配音"
+          ],
+          "sampleText": "欢迎来到 StepAudio 工作台，希望今天创作顺利。"
+        }
+      }
+    },
+    {
+      "id": "xiaoyuer",
+      "regions": {
+        "domestic": {
+          "name": "小鱼儿",
+          "nameEn": "Xiaoyuer",
+          "description": "适合有声书等内容创作。",
+          "descriptionEn": "Recommended for audiobooks.",
+          "languages": [
+            "zh"
+          ],
+          "tags": [
+            "expressive",
+            "warm"
+          ],
+          "groups": [
+            "audiobook",
+            "companionship",
+            "video"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "情感陪伴、有声书、视频配音"
+          ],
+          "sampleText": "欢迎来到 StepAudio 工作台，希望今天创作顺利。"
+        }
+      }
+    },
+    {
+      "id": "sujinyan",
+      "regions": {
+        "domestic": {
+          "name": "苏烬言",
+          "nameEn": "Su Jinyan",
+          "description": "适合视频配音等内容创作。",
+          "descriptionEn": "Recommended for video dubbing.",
+          "languages": [
+            "zh"
+          ],
+          "tags": [
+            "expressive",
+            "warm"
+          ],
+          "groups": [
+            "video",
+            "podcast"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "视频配音、电台/播客"
+          ],
+          "sampleText": "欢迎来到 StepAudio 工作台，希望今天创作顺利。"
+        }
+      }
+    },
+    {
+      "id": "linjiajiejie",
+      "regions": {
+        "domestic": {
+          "name": "邻家姐姐",
+          "nameEn": "Woman Next Door",
+          "description": "适合语音助手等内容创作。",
+          "descriptionEn": "Recommended for voice assistants.",
+          "languages": [
+            "zh"
+          ],
+          "tags": [
+            "clear",
+            "warm",
+            "expressive",
+            "professional"
+          ],
+          "groups": [
+            "assistant",
+            "companionship",
+            "video",
+            "narration"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "口播（解说、新闻）、情感陪伴、语音助手、视频配音"
+          ],
+          "sampleText": "生活中总会有不如意的时候，但美好的事物永远值得期待。 说出来会好受一些，我永远是你忠实的听众和朋友。",
+          "previewUrl": "https://static-openapi.stepfun.com/static/platform-docs/resource/1764229893983_biv5nz.wav"
+        }
+      }
+    },
+    {
+      "id": "wenjingxuejie",
+      "regions": {
+        "domestic": {
+          "name": "文静学姐",
+          "nameEn": "Quiet Senior",
+          "description": "适合语音助手等内容创作。",
+          "descriptionEn": "Recommended for voice assistants.",
+          "languages": [
+            "zh"
+          ],
+          "tags": [
+            "clear",
+            "professional"
+          ],
+          "groups": [
+            "assistant",
+            "narration"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "口播（解说、新闻）、语音助手"
+          ],
+          "sampleText": "这本书的见解很独特，值得一读。 近期有报道显示，出租车霸占公交车泊位的现象时有发生，这给乘客上下车带来了安全隐患。",
+          "previewUrl": "https://static-openapi.stepfun.com/static/platform-docs/resource/1764228640932_1hg09k.wav"
+        }
+      }
+    },
+    {
+      "id": "shuangkuainansheng",
+      "regions": {
+        "domestic": {
+          "name": "爽快男声",
+          "nameEn": "Brisk Male",
+          "description": "适合语音助手等内容创作。",
+          "descriptionEn": "Recommended for voice assistants.",
+          "languages": [
+            "zh"
+          ],
+          "tags": [
+            "clear",
+            "friendly",
+            "professional"
+          ],
+          "groups": [
+            "assistant",
+            "customer-service",
+            "narration"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "客服与业务办理、语音助手、口播（解说、新闻）"
+          ],
+          "sampleText": "【催收场景】您好，请问是张先生吗？这里是催债公司客服，关于您账户尾号1788的款项，想跟您做个温馨提醒，目前已经逾期5天了。 感谢您的来电，我是客服专员张明，工号2087，请问怎么称呼您？ 关于您查询的账单问题，我这边可以看到具体明细，现在为您详细说明。",
+          "previewUrl": "https://static-openapi.stepfun.com/static/platform-docs/resource/1764232419372_cjweb4.wav"
+        }
+      }
+    },
+    {
+      "id": "huolinvsheng",
+      "regions": {
+        "domestic": {
+          "name": "活力女声",
+          "nameEn": "Lively Female",
+          "description": "适合语音助手等内容创作。",
+          "descriptionEn": "Recommended for voice assistants.",
+          "languages": [
+            "zh"
+          ],
+          "tags": [
+            "clear",
+            "friendly"
+          ],
+          "groups": [
+            "assistant",
+            "customer-service"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "客服与业务办理、语音助手"
+          ],
+          "sampleText": "【催收场景】您说‘马上处理’具体是指今天下午几点前呢？我需要记录一个确切的时间点，以便后续为您跟进服务。 很高兴能为您解决问题，祝您有美好的一天，再见！ 我们的服务时间是早8点到晚10点，欢迎再次来电。",
+          "previewUrl": "https://static-openapi.stepfun.com/static/platform-docs/resource/1764232752142_umr3gn.wav"
+        }
+      }
+    },
+    {
+      "id": "qinhenvsheng",
+      "regions": {
+        "domestic": {
+          "name": "亲和女声",
+          "nameEn": "Approachable Female",
+          "description": "适合语音助手等内容创作。",
+          "descriptionEn": "Recommended for voice assistants.",
+          "languages": [
+            "zh"
+          ],
+          "tags": [
+            "clear",
+            "friendly"
+          ],
+          "groups": [
+            "assistant",
+            "customer-service"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "客服与业务办理、语音助手"
+          ],
+          "sampleText": "【催收场景】如果目前全额还款有压力，我们可以先安排处理一部分，比如先还3万元，剩余部分我们再协商一个方案，您看可以吗？ 听到您的情况我很关切，请相信我们会尽全力帮助您。 这个情况确实比较特殊，请允许我请示主管后给您回电解答。",
+          "previewUrl": "https://static-openapi.stepfun.com/static/platform-docs/resource/1764232648658_g46auz.wav"
+        }
+      }
+    },
+    {
+      "id": "ganliannvsheng",
+      "regions": {
+        "domestic": {
+          "name": "干练女声",
+          "nameEn": "Capable Female",
+          "description": "适合语音助手等内容创作。",
+          "descriptionEn": "Recommended for voice assistants.",
+          "languages": [
+            "zh"
+          ],
+          "tags": [
+            "clear",
+            "friendly"
+          ],
+          "groups": [
+            "assistant",
+            "customer-service"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "客服与业务办理、语音助手"
+          ],
+          "sampleText": "【催收场景】孙女士，这次逾期可能会对您的个人信用记录产生负面影响，我们希望能协助您避免这个问题。 您好，欢迎致电客户服务中心，我是您的专属客服李静，很高兴为您服务。 请您提供一下手机号码和身份证后四位，我来为您核实账户信息。",
+          "previewUrl": "https://static-openapi.stepfun.com/static/platform-docs/resource/1764232450294_e3wqt8.wav"
+        }
+      }
+    },
+    {
+      "id": "xiaoqi",
+      "regions": {
+        "domestic": {
+          "name": "小琪",
+          "nameEn": "Xiaoqi",
+          "description": "适合视频配音等内容创作。",
+          "descriptionEn": "Recommended for video dubbing.",
+          "languages": [
+            "zh"
+          ],
+          "tags": [
+            "expressive",
+            "professional"
+          ],
+          "groups": [
+            "video",
+            "narration"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "口播（解说、新闻）、视频配音"
+          ],
+          "sampleText": "欢迎来到 StepAudio 工作台，希望今天创作顺利。"
+        }
+      }
+    },
+    {
+      "id": "shanghaifemale",
+      "regions": {
+        "domestic": {
+          "name": "沪上阿姐",
+          "nameEn": "Shanghai Aunt",
+          "description": "适合视频配音等内容创作。",
+          "descriptionEn": "Recommended for video dubbing.",
+          "languages": [
+            "zh"
+          ],
+          "tags": [
+            "expressive",
+            "professional"
+          ],
+          "groups": [
+            "video",
+            "narration"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "口播（解说、新闻）、视频配音"
+          ],
+          "sampleText": "欢迎来到 StepAudio 工作台，希望今天创作顺利。"
+        }
+      }
+    },
+    {
+      "id": "shanghaimale",
+      "regions": {
+        "domestic": {
+          "name": "沪地阿哥",
+          "nameEn": "Shanghai Uncle",
+          "description": "适合视频配音等内容创作。",
+          "descriptionEn": "Recommended for video dubbing.",
+          "languages": [
+            "zh"
+          ],
+          "tags": [
+            "expressive",
+            "professional"
+          ],
+          "groups": [
+            "video",
+            "narration"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "口播（解说、新闻）、视频配音"
+          ],
+          "sampleText": "欢迎来到 StepAudio 工作台，希望今天创作顺利。"
+        }
+      }
+    },
+    {
+      "id": "Lisa",
+      "regions": {
+        "domestic": {
+          "name": "Lisa",
+          "nameEn": "Lisa",
+          "description": "适合语音助手等内容创作。",
+          "descriptionEn": "Recommended for voice assistants.",
+          "languages": [
+            "en"
+          ],
+          "tags": [
+            "clear",
+            "expressive",
+            "professional",
+            "natural"
+          ],
+          "groups": [
+            "assistant",
+            "audiobook",
+            "video",
+            "narration",
+            "conversation"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "语音助手、有声书、视频配音、口播（解说、新闻）、自然对话"
+          ],
+          "sampleText": "Don’t wait up for me. I can head back on my own. It’s dark out, remember to get some rest early.",
+          "previewUrl": "https://platform.stepfun.com/docs/audio/natural-chat/Lisa.wav"
+        }
+      }
+    },
+    {
+      "id": "Nick",
+      "regions": {
+        "domestic": {
+          "name": "Nick",
+          "nameEn": "Nick",
+          "description": "适合语音助手等内容创作。",
+          "descriptionEn": "Recommended for voice assistants.",
+          "languages": [
+            "en"
+          ],
+          "tags": [
+            "clear",
+            "expressive",
+            "professional",
+            "natural"
+          ],
+          "groups": [
+            "assistant",
+            "audiobook",
+            "video",
+            "narration",
+            "conversation"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "语音助手、有声书、视频配音、口播（解说、新闻）、自然对话"
+          ],
+          "sampleText": "Hey. Hey, look at me — you don’t have to explain any of it tonight. We can talk tomorrow.",
+          "previewUrl": "https://platform.stepfun.com/docs/audio/natural-chat/Nick.wav"
+        }
+      }
+    },
+    {
+      "id": "velvet-youth",
+      "regions": {
+        "domestic": {
+          "name": "Julian",
+          "nameEn": "Julian",
+          "description": "适合语音助手等内容创作。",
+          "descriptionEn": "Recommended for voice assistants.",
+          "languages": [
+            "en"
+          ],
+          "tags": [
+            "clear",
+            "expressive",
+            "professional",
+            "natural"
+          ],
+          "groups": [
+            "assistant",
+            "audiobook",
+            "video",
+            "narration",
+            "conversation"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "语音助手、有声书、视频配音、口播（解说、新闻）、自然对话"
+          ],
+          "sampleText": "Welcome to StepAudio Studio. Let's create something great today."
+        }
+      }
+    },
+    {
+      "id": "Jake",
+      "regions": {
+        "domestic": {
+          "name": "Jake",
+          "nameEn": "Jake",
+          "description": "适合语音助手等内容创作。",
+          "descriptionEn": "Recommended for voice assistants.",
+          "languages": [
+            "en"
+          ],
+          "tags": [
+            "clear",
+            "expressive",
+            "professional",
+            "natural"
+          ],
+          "groups": [
+            "assistant",
+            "audiobook",
+            "video",
+            "narration",
+            "conversation"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "语音助手、有声书、视频配音、口播（解说、新闻）、自然对话"
+          ],
+          "sampleText": "Welcome to StepAudio Studio. Let's create something great today."
+        }
+      }
+    },
+    {
+      "id": "Dacey",
+      "regions": {
+        "domestic": {
+          "name": "Dacey",
+          "nameEn": "Dacey",
+          "description": "适合语音助手等内容创作。",
+          "descriptionEn": "Recommended for voice assistants.",
+          "languages": [
+            "en"
+          ],
+          "tags": [
+            "clear",
+            "expressive",
+            "professional",
+            "natural"
+          ],
+          "groups": [
+            "assistant",
+            "audiobook",
+            "video",
+            "narration",
+            "conversation"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "语音助手、有声书、视频配音、口播（解说、新闻）、自然对话"
+          ],
+          "sampleText": "Welcome to StepAudio Studio. Let's create something great today."
+        }
+      }
+    },
+    {
+      "id": "candid-girl",
+      "regions": {
+        "domestic": {
+          "name": "Eira",
+          "nameEn": "Eira",
+          "description": "适合语音助手等内容创作。",
+          "descriptionEn": "Recommended for voice assistants.",
+          "languages": [
+            "en"
+          ],
+          "tags": [
+            "clear",
+            "expressive",
+            "professional",
+            "natural"
+          ],
+          "groups": [
+            "assistant",
+            "audiobook",
+            "video",
+            "narration",
+            "conversation"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "语音助手、有声书、视频配音、口播（解说、新闻）、自然对话"
+          ],
+          "sampleText": "Welcome to StepAudio Studio. Let's create something great today."
+        }
+      }
+    },
+    {
+      "id": "noble-cast",
+      "regions": {
+        "domestic": {
+          "name": "Jasper",
+          "nameEn": "Jasper",
+          "description": "适合语音助手等内容创作。",
+          "descriptionEn": "Recommended for voice assistants.",
+          "languages": [
+            "en"
+          ],
+          "tags": [
+            "clear",
+            "expressive",
+            "professional",
+            "natural"
+          ],
+          "groups": [
+            "assistant",
+            "audiobook",
+            "video",
+            "narration",
+            "conversation"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "语音助手、有声书、视频配音、口播（解说、新闻）、自然对话"
+          ],
+          "sampleText": "Welcome to StepAudio Studio. Let's create something great today."
+        }
+      }
+    },
+    {
+      "id": "vibrant-youth",
+      "regions": {
+        "domestic": {
+          "name": "Rhys",
+          "nameEn": "Rhys",
+          "description": "适合语音助手等内容创作。",
+          "descriptionEn": "Recommended for voice assistants.",
+          "languages": [
+            "en"
+          ],
+          "tags": [
+            "clear",
+            "expressive"
+          ],
+          "groups": [
+            "assistant",
+            "audiobook",
+            "video"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "有声书、视频配音、语音助手"
+          ],
+          "sampleText": "Welcome to StepAudio Studio. Let's create something great today."
+        },
+        "overseas": {
+          "name": "Vibrant Youth",
+          "nameEn": "Vibrant Youth",
+          "description": "适合有声书等内容创作。",
+          "descriptionEn": "Recommended for audiobooks.",
+          "languages": [
+            "en"
+          ],
+          "tags": [
+            "expressive"
+          ],
+          "groups": [
+            "audiobook",
+            "video"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "Audiobook",
+            "video dubbing"
+          ],
+          "sampleText": "Welcome to StepAudio Studio. Let's create something great today.",
+          "previewUrl": "https://static-openapi.stepfun.ai/static/platform-docs/resource/vibrant-youth_Every.mp3"
+        }
+      }
+    },
+    {
+      "id": "lively-girl",
+      "regions": {
+        "domestic": {
+          "name": "Chloe",
+          "nameEn": "Chloe",
+          "description": "适合语音助手等内容创作。",
+          "descriptionEn": "Recommended for voice assistants.",
+          "languages": [
+            "en"
+          ],
+          "tags": [
+            "clear",
+            "expressive"
+          ],
+          "groups": [
+            "assistant",
+            "audiobook",
+            "video"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "有声书、视频配音、语音助手"
+          ],
+          "sampleText": "Welcome to StepAudio Studio. Let's create something great today."
+        },
+        "overseas": {
+          "name": "Lively Girl",
+          "nameEn": "Lively Girl",
+          "description": "适合有声书等内容创作。",
+          "descriptionEn": "Recommended for audiobooks.",
+          "languages": [
+            "en"
+          ],
+          "tags": [
+            "expressive"
+          ],
+          "groups": [
+            "audiobook",
+            "video"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "Audiobook",
+            "video dubbing"
+          ],
+          "sampleText": "Welcome to StepAudio Studio. Let's create something great today.",
+          "previewUrl": "https://static-openapi.stepfun.ai/static/platform-docs/resource/lively-girl_In.mp3"
+        }
+      }
+    },
+    {
+      "id": "soft-spoken-gentleman",
+      "regions": {
+        "domestic": {
+          "name": "Owen",
+          "nameEn": "Owen",
+          "description": "适合有声书等内容创作。",
+          "descriptionEn": "Recommended for audiobooks.",
+          "languages": [
+            "en"
+          ],
+          "tags": [
+            "expressive",
+            "warm"
+          ],
+          "groups": [
+            "audiobook",
+            "companionship"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "情感陪伴、有声书"
+          ],
+          "sampleText": "Welcome to StepAudio Studio. Let's create something great today."
+        },
+        "overseas": {
+          "name": "Soft-spoken Gentleman",
+          "nameEn": "Soft-spoken Gentleman",
+          "description": "适合有声书等内容创作。",
+          "descriptionEn": "Recommended for audiobooks.",
+          "languages": [
+            "en"
+          ],
+          "tags": [
+            "expressive",
+            "warm"
+          ],
+          "groups": [
+            "audiobook",
+            "companionship"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "Emotional companionship",
+            "audiobook"
+          ],
+          "sampleText": "Welcome to StepAudio Studio. Let's create something great today.",
+          "previewUrl": "https://static-openapi.stepfun.ai/static/platform-docs/resource/Soft-spoken-Gentleman-1.wav"
+        }
+      }
+    },
+    {
+      "id": "magnetic-voiced-male",
+      "regions": {
+        "domestic": {
+          "name": "Gideon",
+          "nameEn": "Gideon",
+          "description": "适合有声书等内容创作。",
+          "descriptionEn": "Recommended for audiobooks.",
+          "languages": [
+            "en"
+          ],
+          "tags": [
+            "expressive"
+          ],
+          "groups": [
+            "audiobook",
+            "video"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "有声书、视频配音"
+          ],
+          "sampleText": "Welcome to StepAudio Studio. Let's create something great today."
+        },
+        "overseas": {
+          "name": "Magnetic-voiced Male",
+          "nameEn": "Magnetic-voiced Male",
+          "description": "适合有声书等内容创作。",
+          "descriptionEn": "Recommended for audiobooks.",
+          "languages": [
+            "en"
+          ],
+          "tags": [
+            "expressive"
+          ],
+          "groups": [
+            "audiobook",
+            "video"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "Audiobook",
+            "video dubbing"
+          ],
+          "sampleText": "Welcome to StepAudio Studio. Let's create something great today.",
+          "previewUrl": "https://static-openapi.stepfun.ai/static/platform-docs/resource/Magnetic-voiced-Male-1.wav"
+        }
+      }
+    },
+    {
+      "id": "energeticconfident-female",
+      "regions": {
+        "domestic": {
+          "name": "Zoe",
+          "nameEn": "Zoe",
+          "description": "适合语音助手等内容创作。",
+          "descriptionEn": "Recommended for voice assistants.",
+          "languages": [
+            "en"
+          ],
+          "tags": [
+            "clear",
+            "friendly"
+          ],
+          "groups": [
+            "assistant",
+            "customer-service"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "客服与业务办理、语音助手"
+          ],
+          "sampleText": "Welcome to StepAudio Studio. Let's create something great today."
+        }
+      }
+    },
+    {
+      "id": "yingwennvsheng",
+      "regions": {
+        "domestic": {
+          "name": "Clara",
+          "nameEn": "Clara",
+          "description": "适合语音助手等内容创作。",
+          "descriptionEn": "Recommended for voice assistants.",
+          "languages": [
+            "en"
+          ],
+          "tags": [
+            "clear",
+            "expressive"
+          ],
+          "groups": [
+            "assistant",
+            "audiobook",
+            "video"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "有声书、视频配音、语音助手"
+          ],
+          "sampleText": "Welcome to StepAudio Studio. Let's create something great today."
+        }
+      }
+    },
+    {
+      "id": "yingwennansheng",
+      "regions": {
+        "domestic": {
+          "name": "Elias",
+          "nameEn": "Elias",
+          "description": "适合语音助手等内容创作。",
+          "descriptionEn": "Recommended for voice assistants.",
+          "languages": [
+            "en"
+          ],
+          "tags": [
+            "clear",
+            "expressive"
+          ],
+          "groups": [
+            "assistant",
+            "audiobook",
+            "video"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "有声书、视频配音、语音助手"
+          ],
+          "sampleText": "Welcome to StepAudio Studio. Let's create something great today."
+        }
+      }
+    },
+    {
+      "id": "Ethan",
+      "regions": {
+        "domestic": {
+          "name": "Ethan",
+          "nameEn": "Ethan",
+          "description": "适合有声书等内容创作。",
+          "descriptionEn": "Recommended for audiobooks.",
+          "languages": [
+            "en"
+          ],
+          "tags": [
+            "expressive",
+            "professional"
+          ],
+          "groups": [
+            "audiobook",
+            "video",
+            "narration"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "有声书、视频配音、口播（解说、新闻）"
+          ],
+          "sampleText": "Welcome to StepAudio Studio. Let's create something great today."
+        }
+      }
+    },
+    {
+      "id": "Edward",
+      "regions": {
+        "domestic": {
+          "name": "Edward",
+          "nameEn": "Edward",
+          "description": "适合有声书等内容创作。",
+          "descriptionEn": "Recommended for audiobooks.",
+          "languages": [
+            "en"
+          ],
+          "tags": [
+            "expressive",
+            "calm"
+          ],
+          "groups": [
+            "audiobook",
+            "documentary"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "纪录片配音、有声书"
+          ],
+          "sampleText": "Welcome to StepAudio Studio. Let's create something great today."
+        }
+      }
+    },
+    {
+      "id": "Emily",
+      "regions": {
+        "domestic": {
+          "name": "Emily",
+          "nameEn": "Emily",
+          "description": "适合有声书等内容创作。",
+          "descriptionEn": "Recommended for audiobooks.",
+          "languages": [
+            "en"
+          ],
+          "tags": [
+            "expressive",
+            "calm"
+          ],
+          "groups": [
+            "audiobook",
+            "documentary"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "纪录片配音、有声书"
+          ],
+          "sampleText": "Welcome to StepAudio Studio. Let's create something great today."
+        }
+      }
+    },
+    {
+      "id": "Kaye",
+      "regions": {
+        "domestic": {
+          "name": "Kaye",
+          "nameEn": "Kaye",
+          "description": "适合有声书等内容创作。",
+          "descriptionEn": "Recommended for audiobooks.",
+          "languages": [
+            "en"
+          ],
+          "tags": [
+            "expressive",
+            "calm"
+          ],
+          "groups": [
+            "audiobook",
+            "documentary"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "纪录片配音、有声书"
+          ],
+          "sampleText": "Welcome to StepAudio Studio. Let's create something great today."
+        }
+      }
+    },
+    {
+      "id": "Matthew",
+      "regions": {
+        "domestic": {
+          "name": "Matthew",
+          "nameEn": "Matthew",
+          "description": "适合有声书等内容创作。",
+          "descriptionEn": "Recommended for audiobooks.",
+          "languages": [
+            "en"
+          ],
+          "tags": [
+            "expressive",
+            "calm"
+          ],
+          "groups": [
+            "audiobook",
+            "documentary"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "纪录片配音、有声书"
+          ],
+          "sampleText": "Welcome to StepAudio Studio. Let's create something great today."
+        }
+      }
+    },
+    {
+      "id": "soft-girl",
+      "regions": {
+        "domestic": {
+          "name": "Elowen",
+          "nameEn": "Elowen",
+          "description": "适合有声书等内容创作。",
+          "descriptionEn": "Recommended for audiobooks.",
+          "languages": [
+            "en"
+          ],
+          "tags": [
+            "expressive",
+            "natural",
+            "warm"
+          ],
+          "groups": [
+            "audiobook",
+            "conversation",
+            "podcast"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "有声书、电台/播客、自然对话"
+          ],
+          "sampleText": "Welcome to StepAudio Studio. Let's create something great today."
+        }
+      }
+    },
+    {
+      "id": "Alfie",
+      "regions": {
+        "domestic": {
+          "name": "Alfie",
+          "nameEn": "Alfie",
+          "description": "适合语音助手等内容创作。",
+          "descriptionEn": "Recommended for voice assistants.",
+          "languages": [
+            "en"
+          ],
+          "tags": [
+            "clear",
+            "expressive",
+            "professional"
+          ],
+          "groups": [
+            "assistant",
+            "audiobook",
+            "narration"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "语音助手、有声书、口播（解说、新闻）"
+          ],
+          "sampleText": "Welcome to StepAudio Studio. Let's create something great today."
+        }
+      }
+    }
+  ]
+}

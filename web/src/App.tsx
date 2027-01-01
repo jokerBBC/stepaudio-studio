@@ -19,13 +19,14 @@ import { VoiceClonePage } from "./pages/VoiceClonePage";
 import { HistoryPage } from "./pages/HistoryPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { usePreferences } from "./preferences";
+import type { MessageKey } from "./i18n";
 import "./styles.css";
 
 type Tab = "tts" | "gen" | "music" | "asr" | "voices" | "voice-design" | "voice-clone" | "history" | "settings";
 type VoiceLibraryView = "tts" | "scene";
 type Phase = "loading" | "ready" | "error";
 
-const tabs: { id: Tab; label: string; icon: string }[] = [
+const tabs: { id: Tab; label: MessageKey; icon: string }[] = [
   { id: "tts", label: "语音合成", icon: "◖" },
   { id: "gen", label: "场景音频", icon: "≋" },
   { id: "music", label: "音乐创作", icon: "♫" },
@@ -118,7 +119,7 @@ export default function App() {
       <main className="boot-screen">
         <div className="brand-mark">S</div>
         <h1>StepAudio Studio</h1>
-        <p>正在连接本地工作台…</p>
+        <p>{t("正在连接本地工作台…")}</p>
       </main>
     );
   }
@@ -129,27 +130,30 @@ export default function App() {
         <div className="brand-mark">S</div>
         <h1>StepAudio Studio</h1>
         <ErrorMessage error={fatal} fallback="无法连接本地工作台。请通过 workbench_open 返回的链接重新打开。" />
-        <p className="muted">请使用 MCP 工具 workbench_open 返回的本机 URL；不要分享含票据的链接。</p>
-        <button className="button primary" type="button" onClick={() => void bootstrap()}>重试</button>
+        <p className="muted">{t("请使用 MCP 工具 workbench_open 返回的本机 URL；不要分享含票据的链接。")}</p>
+        <button className="button primary" type="button" onClick={() => void bootstrap()}>{t("重试")}</button>
       </main>
     );
   }
 
   const { auth, config } = status;
-  const regionLabel = auth.region === "domestic" ? "国内" : "海外";
   const authTone = !auth.configured ? "warn" : auth.route === "pay_as_you_go" ? "paid" : "ok";
   const independent = auth.authMode === "independent_api";
-  const authTitle = !auth.configured
-    ? "未登录"
-    : independent
-      ? `独立 API（${regionLabel}）`
+  const authTitle: MessageKey = independent
+    ? !auth.configured
+      ? "独立 API 尚未配置"
+      : auth.region === "domestic" ? "独立 API（国内）" : "独立 API（海外）"
+    : !auth.configured
+      ? "未登录"
       : auth.route === "step_plan"
-      ? `Step Plan（${regionLabel}）`
-      : `API Key 按量付费（${regionLabel}）`;
-  const authSubtitle = !auth.configured
-    ? "请先登录 Step Code"
-    : independent
-      ? "使用中"
+        ? auth.region === "domestic" ? "Step Plan（国内）" : "Step Plan（海外）"
+        : auth.region === "domestic" ? "API Key 按量付费（国内）" : "API Key 按量付费（海外）";
+  const authSubtitle: MessageKey = independent
+    ? !auth.configured
+      ? "请配置独立 API 凭据"
+      : "使用中"
+    : !auth.configured
+      ? "请先登录 Step Code"
       : auth.route === "step_plan"
         ? "已登录"
         : "使用中";
@@ -173,24 +177,26 @@ export default function App() {
       </header>
 
       <div className="app-body">
-        <nav className="sidebar" aria-label="工作台导航">
-          {tabs.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className={activeNavTab === item.id ? "nav-item active" : "nav-item"}
-              onClick={() => setTab(item.id)}
-            >
-              <span className="nav-icon">{item.icon}</span>
-              {t(item.label)}
-            </button>
-          ))}
+        <nav className="sidebar" aria-label={t("工作台导航")}>
+          <div className="sidebar-nav">
+            {tabs.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className={activeNavTab === item.id ? "nav-item active" : "nav-item"}
+                onClick={() => setTab(item.id)}
+              >
+                <span className="nav-icon">{item.icon}</span>
+                {t(item.label)}
+              </button>
+            ))}
+          </div>
           <div className="preference-controls">
             <button type="button" className="preference-button" onClick={toggleTheme} title={t(theme === "dark" ? "切换暖色主题" : "切换深色主题")}>
               <span>{theme === "dark" ? "◐" : "☀"}</span>
               <small>{theme === "dark" ? t("切换暖色主题") : t("切换深色主题")}</small>
             </button>
-            <div className="language-switch" aria-label="Language">
+            <div className="language-switch" role="group" aria-label={t("语言切换")}>
               <button type="button" className={locale === "zh" ? "active" : ""} onClick={() => setLocale("zh")}>文</button>
               <button type="button" className={locale === "en" ? "active" : ""} onClick={() => setLocale("en")}>EN</button>
             </div>
@@ -248,13 +254,13 @@ export default function App() {
               onDeleted={(id) => setArtifacts((current) => current.filter((item) => item.id !== id))}
             />
           ) : null}
-          {tab === "settings" ? <SettingsPage config={config} auth={auth} voices={voices} onSaved={refreshStatus} /> : null}
+          {tab === "settings" ? <SettingsPage config={config} auth={auth} voices={voices} onSaved={async () => { await Promise.all([refreshStatus(), refreshVoices()]); }} /> : null}
         </main>
       </div>
 
       <footer className="app-footer">
         <span>{t("M3 · TTS · Gen · Music · ASR · Voices · 仅监听 127.0.0.1")}</span>
-        <span>{t("Node.js 20+ · v0.3.6")}</span>
+        <span>{t("Node.js 20+ · v{version}", { version: config.version })}</span>
       </footer>
     </div>
   );
