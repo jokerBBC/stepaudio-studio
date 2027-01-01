@@ -41,6 +41,10 @@ npm run verify:package
 
 GitHub Actions 会在 Ubuntu 和 Windows 上使用 Node.js 20 和 26 自动运行依赖审计、类型检查、测试、构建、MCP/WebUI 冒烟与干净包验证。macOS 兼容性检查仅通过 `macOS Compatibility` 工作流手动触发，用于 Node.js、关键依赖大版本升级或正式发布前验证。Secret Scan 工作流使用 gitleaks 扫描完整 Git 历史，并拒绝跟踪依赖、构建产物、ZIP、`.env`、凭据文件和日志。Dependabot 每周检查 npm 依赖与 GitHub Actions 更新；CI 与 Secret Scan 都会取消同一分支上过期的重复运行。
 
+## UI 快速预览
+
+调整 WebUI、翻译或主题时，可双击 `StepAudio UI Preview` 快捷方式，或运行 `npm run preview:ui`。预览服务使用 Mock API，不调用真实模型，也不需要重新安装插件。详见 [UI 快速预览](docs/ui-preview.md)。
+
 ## 本地导入 Step Code
 
 1. 打开 Step Code 桌面端 →「插件」→「新建/导入插件」。

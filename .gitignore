@@ -23,6 +23,13 @@ credentials.json
 # Internal documentation
 docs/*
 !docs/backlog.md
+!docs/ui-preview.md
+
+# Local-only Step Code region launcher
+/tools/stepcode-profile-launcher.ps1
+/tools/StepCode-CN.cmd
+/tools/StepCode-Global.cmd
+/docs/stepcode-profile-launcher.md
 
 # Runtime data and generated audio
 .stepaudio-studio/

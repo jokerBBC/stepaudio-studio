@@ -34,6 +34,7 @@ const dictionary: Record<string, string> = {
   "是": "Yes",
   "否": "No",
   "StepAudio 3 · 本地创作工作台": "StepAudio 3 · Local creative workbench",
+  "UI Preview · Mock 数据 · 不会调用真实 API": "UI Preview · Mock data · No real API calls",
   "语音合成": "Speech",
   "场景音频": "Scene Audio",
   "音乐创作": "Music",

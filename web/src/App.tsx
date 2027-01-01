@@ -152,6 +152,11 @@ export default function App() {
 
   return (
     <div className="app-shell">
+      {config.version.includes("preview") ? (
+        <div className="preview-banner" role="status">
+          {t("UI Preview · Mock 数据 · 不会调用真实 API")}
+        </div>
+      ) : null}
       <header className="app-header">
         <div className="brand">
           <div className="brand-mark">S</div>
