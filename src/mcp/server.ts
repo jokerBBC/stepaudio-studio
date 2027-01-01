@@ -46,7 +46,7 @@ function errorResult(error: unknown) {
 
 export async function createStudioMcpServer(studio: Studio): Promise<StudioMcpServer> {
   const mcp = new McpServer(
-    { name: "stepaudio-studio", version: "0.3.5" },
+    { name: "stepaudio-studio", version: "0.3.6" },
     { maxToolInputElements: 10_000 },
   );
   const workbench = new WorkbenchManager(studio);
@@ -56,7 +56,7 @@ export async function createStudioMcpServer(studio: Studio): Promise<StudioMcpSe
     {
       title: "StepAudio 3 语音合成",
       description:
-        "使用 StepAudio 3 TTS 生成语音并原子保存为本地文件。默认复用 Step Code 登录态并走 Step Plan；不会返回 Base64。",
+        "使用 StepAudio 3 TTS 生成语音并原子保存为本地文件。支持 SSE/WebSocket 上游流式合成；默认复用 Step Code 登录态并走 Step Plan，不会返回 Base64。",
       inputSchema: ttsInputSchema,
       annotations: { readOnlyHint: false, openWorldHint: true },
     },

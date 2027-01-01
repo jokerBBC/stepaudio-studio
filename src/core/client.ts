@@ -8,6 +8,13 @@ import {
 import { requireApiKey, type ArtifactStore, type ConfigStore, type CredentialStore } from "./config.js";
 import { candidatePath, saveAudioArtifact, saveTtsArtifact } from "./artifacts.js";
 import { GEN_MODEL, type ArtifactKind, type ArtifactResult, type GenInput, type TtsInput } from "../shared/types.js";
+import {
+  readTtsSse,
+  readTtsWebSocket,
+  ttsWebSocketUrl,
+  type TtsStreamCallbacks,
+  type TtsWebSocketFactory,
+} from "./tts-stream.js";
 
 interface ClientOptions {
   config: ConfigStore;
@@ -15,6 +22,7 @@ interface ClientOptions {
   artifacts: (outputDir: string, kind?: ArtifactKind) => ArtifactStore;
   env?: NodeJS.ProcessEnv;
   fetchImpl?: typeof fetch;
+  webSocketFactory?: TtsWebSocketFactory;
   timeoutMs?: number;
 }
 
@@ -144,6 +152,7 @@ export class StepAudioClient {
   readonly #artifacts: (outputDir: string, kind?: ArtifactKind) => ArtifactStore;
   readonly #env: NodeJS.ProcessEnv;
   readonly #fetch: typeof fetch;
+  readonly #webSocketFactory: TtsWebSocketFactory | undefined;
   readonly #timeoutMs: number;
 
   constructor(options: ClientOptions) {
@@ -152,6 +161,7 @@ export class StepAudioClient {
     this.#artifacts = options.artifacts;
     this.#env = options.env ?? process.env;
     this.#fetch = options.fetchImpl ?? fetch;
+    this.#webSocketFactory = options.webSocketFactory;
     this.#timeoutMs = options.timeoutMs ?? 120_000;
   }
 
@@ -160,7 +170,11 @@ export class StepAudioClient {
     return requireApiKey(config, this.#env, this.#credentials.getKey()).snapshot;
   }
 
-  async synthesize(input: TtsInput, signal?: AbortSignal): Promise<ArtifactResult[]> {
+  async synthesize(
+    input: TtsInput,
+    signal?: AbortSignal,
+    stream: TtsStreamCallbacks = {},
+  ): Promise<ArtifactResult[]> {
     const config = this.#config.get();
     const { apiKey, snapshot } = requireApiKey(config, this.#env, this.#credentials.getKey());
     if (snapshot.route === "pay_as_you_go" && !input.confirmPaidApi) {
@@ -169,10 +183,10 @@ export class StepAudioClient {
         "按量付费 API 可能产生真实费用；请显式设置 confirm_paid_api=true 后重试。",
       );
     }
-    if (input.streamFormat !== "audio" || input.returnUrl || input.timestamp) {
+    if (input.returnUrl || (input.streamFormat === "audio" && input.timestamp)) {
       throw new StudioError(
         "UNSUPPORTED_OPTION",
-        "当前版本仅支持非流式二进制音频。请关闭 return_url、timestamp，并保持 stream_format=audio。",
+        "当前版本不支持 return_url；timestamp 需要同时使用 stream_format=sse。",
       );
     }
 
@@ -185,9 +199,10 @@ export class StepAudioClient {
       volume: input.volume,
       sample_rate: input.sampleRate,
       text_normalization: input.textNormalization,
-      stream_format: "audio",
+      stream_format: input.streamFormat,
       return_url: false,
     };
+    if (input.streamFormat === "sse") body["timestamp"] = input.timestamp;
     if (input.instruction !== undefined) body["instruction"] = input.instruction;
     if (input.pronunciationMap !== undefined) body["pronunciation_map"] = input.pronunciationMap;
     if (input.markdownFilter !== undefined) body["markdown_filter"] = input.markdownFilter;
@@ -202,6 +217,22 @@ export class StepAudioClient {
     const results: ArtifactResult[] = [];
     const failures: StudioError[] = [];
     const warnings: string[] = [];
+    const callbacks: TtsStreamCallbacks = {
+      onAudio: async (chunk, candidateIndex, sequence) => {
+        try {
+          await stream.onAudio?.(chunk, candidateIndex, sequence);
+        } catch (error) {
+          throw new StudioError("INTERNAL", "音频流式转发失败，请稍后重试。", { cause: error });
+        }
+      },
+      onSubtitle: async (subtitle, candidateIndex) => {
+        try {
+          await stream.onSubtitle?.(subtitle, candidateIndex);
+        } catch (error) {
+          throw new StudioError("INTERNAL", "字幕流式转发失败，请稍后重试。", { cause: error });
+        }
+      },
+    };
     if (input.candidateCount > 1) {
       warnings.push("多个候选由独立请求生成，可能分别计费；取消本地等待不保证上游不计费。");
     }
@@ -213,29 +244,61 @@ export class StepAudioClient {
       if (signal?.aborted) onAbort();
       else signal?.addEventListener("abort", onAbort, { once: true });
       try {
-        const response = await this.#fetch(`${snapshot.baseUrl}/audio/speech`, {
-          method: "POST",
-          headers: {
-            authorization: `Bearer ${apiKey}`,
-            "content-type": "application/json",
-            accept: "audio/*",
-          },
-          body: JSON.stringify(body),
-          signal: controller.signal,
-        });
-        const requestId = safeRequestId(response.headers.get("x-request-id"));
-        if (!response.ok) {
-          const text = await response.text().catch(() => "");
-          throw mapHttpError(response.status, errorType(text), snapshot.authMode, {
-            requestId,
-            retryAfterSeconds: retryAfterSeconds(response.headers.get("retry-after")),
+        let bytes: Uint8Array;
+        let requestId: string | undefined;
+        if (input.streamFormat === "sse" && input.streamTransport === "websocket") {
+          const result = await readTtsWebSocket({
+            url: ttsWebSocketUrl(snapshot.baseUrl),
+            apiKey,
+            input,
+            auth: snapshot,
+            signal: controller.signal,
+            callbacks,
+            candidateIndex: index,
+            mapError: mapHttpError,
+            ...(this.#webSocketFactory ? { factory: this.#webSocketFactory } : {}),
           });
+          bytes = result.bytes;
+          requestId = result.requestId;
+        } else {
+          const response = await this.#fetch(`${snapshot.baseUrl}/audio/speech`, {
+            method: "POST",
+            headers: {
+              authorization: `Bearer ${apiKey}`,
+              "content-type": "application/json",
+              accept: input.streamFormat === "sse" ? "text/event-stream" : "audio/*",
+            },
+            body: JSON.stringify(body),
+            signal: controller.signal,
+          });
+          requestId = safeRequestId(response.headers.get("x-request-id"));
+          if (!response.ok) {
+            const text = await response.text().catch(() => "");
+            throw mapHttpError(response.status, errorType(text), snapshot.authMode, {
+              requestId,
+              retryAfterSeconds: retryAfterSeconds(response.headers.get("retry-after")),
+            });
+          }
+          if (input.streamFormat === "sse") {
+            const result = await readTtsSse({
+              response,
+              auth: snapshot,
+              callbacks,
+              candidateIndex: index,
+              mapError: mapHttpError,
+              signal: controller.signal,
+              ...(requestId ? { requestId } : {}),
+            });
+            bytes = result.bytes;
+            requestId = result.requestId;
+          } else {
+            const contentType = response.headers.get("content-type") ?? "";
+            if (contentType.includes("application/json")) {
+              throw new StudioError("UPSTREAM_INVALID_RESPONSE", "上游未返回二进制音频。");
+            }
+            bytes = new Uint8Array(await response.arrayBuffer());
+          }
         }
-        const contentType = response.headers.get("content-type") ?? "";
-        if (contentType.includes("application/json")) {
-          throw new StudioError("UPSTREAM_INVALID_RESPONSE", "上游未返回二进制音频。");
-        }
-        const bytes = new Uint8Array(await response.arrayBuffer());
         let artifact;
         try {
           artifact = await saveTtsArtifact({
@@ -267,6 +330,7 @@ export class StepAudioClient {
       } finally {
         clearTimeout(timer);
         signal?.removeEventListener("abort", onAbort);
+        controller.abort();
       }
     }
 

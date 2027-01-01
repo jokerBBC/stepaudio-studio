@@ -2,7 +2,7 @@
   "id": "stepaudio-studio",
   "name": "StepAudio Studio",
   "description": "通过 MCP 和本地工作台调用 StepAudio 3 TTS、Gen、Music、ASR 与音色制作，并管理任务和音频资产。",
-  "version": "0.3.5",
+  "version": "0.3.6",
   "skills": ["skills"],
   "commands": ["commands"],
   "mcpServers": {

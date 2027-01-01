@@ -225,7 +225,7 @@ describe("M1 core", () => {
       { text: "你好", voice_label: "温柔" },
       { text: "你好", timestamp: true },
       { text: "你好", return_url: true },
-      { text: "你好", stream_format: "sse" },
+      { text: "你好", stream_format: "audio", stream_transport: "websocket" },
     ];
     for (const input of invalidInputs) {
       await expect(studio.synthesize(input)).rejects.toBeInstanceOf(StudioError);

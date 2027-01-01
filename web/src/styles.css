@@ -175,6 +175,13 @@ select { cursor: pointer; }
 .artifact-card audio { width: 100%; height: 36px; display: block; }
 .artifact-actions { display: flex; gap: 8px; margin-top: 10px; }
 .artifact-actions .button { padding: 7px 10px; font-size: 11px; }
+.stream-status { border: 1px solid var(--border); border-radius: 999px; padding: 2px 7px; font-size: 9px; color: var(--muted); }
+.stream-status.playing { color: var(--ok); border-color: rgba(88, 214, 163, 0.3); }
+.stream-status.complete { color: var(--accent-strong); border-color: rgba(139, 124, 255, 0.3); }
+.stream-status.error { color: var(--danger); border-color: rgba(255, 125, 134, 0.3); }
+.stream-subtitles { display: flex; flex-direction: column; gap: 6px; max-height: 180px; overflow: auto; }
+.stream-subtitles p { margin: 0; color: #b8c2d2; font-size: 11px; line-height: 1.6; }
+.stream-subtitles span { display: block; color: var(--faint); font-size: 9px; }
 .empty-state { min-height: 260px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 30px; color: var(--muted); }
 .empty-state h3 { color: var(--text); margin: 14px 0 6px; font-size: 15px; }
 .empty-state p { margin: 0; font-size: 12px; line-height: 1.7; max-width: 280px; }

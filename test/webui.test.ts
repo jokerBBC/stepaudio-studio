@@ -207,6 +207,37 @@ describe("WebUI security and API", () => {
     expect(response.json().artifact).toMatchObject({ kind: "gen", model: "stepaudio-3-gen" });
   });
 
+  it("streams TTS audio events through the authenticated loopback endpoint", async () => {
+    cookie = await exchangeTicket();
+    const generated = await controls.app.inject({
+      method: "POST",
+      url: "/api/tts",
+      headers: { host, origin, cookie },
+      payload: { text: "流式端点测试" },
+    });
+    const artifact = generated.json().artifacts[0];
+    const chunk = Buffer.from("streamed-webui-audio");
+    vi.spyOn(studio, "synthesize").mockImplementation(async (_input, _signal, stream) => {
+      await stream?.onAudio?.(chunk, 0, 1);
+      return [{ artifact, warnings: [] }];
+    });
+
+    const response = await controls.app.inject({
+      method: "POST",
+      url: "/api/tts/stream",
+      headers: { host, origin, cookie },
+      payload: { text: "流式端点测试", stream_format: "sse", stream_transport: "websocket" },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.headers["content-type"]).toContain("text/event-stream");
+    expect(response.headers["content-security-policy"]).toContain("default-src 'self'");
+    expect(response.body).toContain('"type":"audio"');
+    expect(response.body).toContain(chunk.toString("base64"));
+    expect(response.body).toContain('"type":"complete"');
+    expect(response.body).not.toContain("webui-host-secret");
+  });
+
   it("uses the same host credential for overseas pay-as-you-go without storing a key", async () => {
     cookie = await exchangeTicket();
     const saved = await controls.app.inject({

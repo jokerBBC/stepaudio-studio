@@ -201,6 +201,74 @@ export function createWorkbenchApp(options: {
     };
   });
 
+  app.post("/api/tts/stream", async (request, reply) => {
+    const controller = new AbortController();
+    let closed = false;
+    let rejectPendingWrite: ((error: Error) => void) | undefined;
+    const abort = () => {
+      if (!controller.signal.aborted) controller.abort(new Error("client disconnected"));
+      rejectPendingWrite?.(new Error("stream closed"));
+    };
+    const onClose = () => {
+      if (!reply.raw.writableEnded) abort();
+    };
+    request.raw.on("aborted", abort);
+    reply.raw.on("close", onClose);
+    reply.hijack();
+    const write = async (event: Record<string, unknown>) => {
+      if (closed || reply.raw.destroyed) throw new Error("stream closed");
+      await new Promise<void>((resolve, reject) => {
+        rejectPendingWrite = reject;
+        reply.raw.write(`data: ${JSON.stringify(event)}\n\n`, (error) => {
+          if (rejectPendingWrite === reject) rejectPendingWrite = undefined;
+          if (error) reject(error);
+          else resolve();
+        });
+      });
+    };
+    try {
+      reply.raw.writeHead(200, {
+        "content-type": "text/event-stream; charset=utf-8",
+        "cache-control": "no-store",
+        connection: "keep-alive",
+        "x-accel-buffering": "no",
+        "x-content-type-options": "nosniff",
+        "x-frame-options": "DENY",
+        "referrer-policy": "no-referrer",
+        "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+      });
+      const results = await options.studio.synthesize(request.body, controller.signal, {
+        onAudio: async (chunk, candidateIndex, sequence) => {
+          await write({
+            type: "audio",
+            candidate_index: candidateIndex,
+            sequence,
+            audio: Buffer.from(chunk).toString("base64"),
+          });
+        },
+        onSubtitle: async (subtitle, candidateIndex) => {
+          await write({ type: "subtitle", candidate_index: candidateIndex, subtitle });
+        },
+      });
+      const artifacts = results.map((result) => result.artifact);
+      const warnings = [...new Set(results.flatMap((result) => result.warnings))];
+      await write({ type: "complete", artifacts, warnings });
+    } catch (error) {
+      if (!closed && !reply.raw.destroyed) {
+        await write({ type: "error", error: studioErrorPayload(asStudioError(error)) }).catch(() => undefined);
+      }
+    } finally {
+      closed = true;
+      controller.abort();
+      rejectPendingWrite?.(new Error("stream closed"));
+      rejectPendingWrite = undefined;
+      request.raw.removeListener("aborted", abort);
+      reply.raw.removeListener("close", onClose);
+      if (!reply.raw.destroyed) reply.raw.end();
+    }
+    return reply;
+  });
+
   app.post("/api/gen", async (request) => {
     const result = await options.studio.generateGen(request.body);
     return {

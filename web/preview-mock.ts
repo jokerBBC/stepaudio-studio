@@ -12,7 +12,7 @@ import type {
   Voice,
 } from "../src/shared/types";
 
-const PREVIEW_VERSION = "0.3.5-preview";
+const PREVIEW_VERSION = "0.3.6-preview";
 
 interface PreviewState {
   config: PublicConfig;
@@ -44,6 +44,7 @@ function createSilentWav(seconds = 1, sampleRate = 16000): Buffer {
 }
 
 const MOCK_AUDIO = createSilentWav();
+const MOCK_PCM = Buffer.alloc(16000 * 2);
 
 function sendJson(res: ServerResponse, status: number, body: unknown): void {
   res.writeHead(status, {
@@ -119,7 +120,7 @@ function applyRefererOptions(state: PreviewState, referer: string | undefined): 
 function makeArtifact(
   state: PreviewState,
   kind: ArtifactKind,
-  input: { id?: string; title?: string; text?: string; caption?: string; lyrics?: string; voice?: string; voiceName?: string } = {},
+  input: { id?: string; title?: string; text?: string; caption?: string; lyrics?: string; voice?: string; voiceName?: string; candidateIndex?: number } = {},
 ): ArtifactMetadata {
   const id = input.id ?? `preview-${kind}-${randomUUID()}`;
   const model = kind === "tts" ? "stepaudio-3-tts" : kind === "gen" ? "stepaudio-3-gen" : "stepaudio-3-music";
@@ -134,7 +135,7 @@ function makeArtifact(
     authMode: "host_login",
     region: state.auth.region,
     createdAt: new Date().toISOString(),
-    candidateIndex: 0,
+    candidateIndex: input.candidateIndex ?? 0,
     request: {
       responseFormat: "wav",
       sampleRate: 16000,
@@ -401,6 +402,7 @@ async function handlePreviewRequest(
         text: text(body.text, "预览文本"),
         voice: voiceId,
         voiceName: voice?.name ?? voiceId,
+        candidateIndex: index,
         ...(index ? { id: `preview-tts-${randomUUID()}` } : {}),
       }),
     );
@@ -411,6 +413,51 @@ async function handlePreviewRequest(
       artifacts,
       warnings: ["UI Preview Mock：未调用真实 API。"],
     });
+    return true;
+  }
+
+  if (pathname === "/api/tts/stream" && method === "POST") {
+    const body = await readJson(req);
+    const voiceId = text(body.voice, state.config.defaults.voice);
+    const voice = state.voices.find((item) => (item.upstreamId ?? item.id) === voiceId);
+    const count = body.candidate_count === 3 ? 3 : 1;
+    const artifacts = Array.from({ length: count }, (_, index) =>
+      makeArtifact(state, "tts", {
+        text: text(body.text, "预览文本"),
+        voice: voiceId,
+        voiceName: voice?.name ?? voiceId,
+        candidateIndex: index,
+        ...(index ? { id: `preview-tts-${randomUUID()}` } : {}),
+      }),
+    );
+    state.artifacts.unshift(...artifacts);
+    res.writeHead(200, {
+      "content-type": "text/event-stream; charset=utf-8",
+      "cache-control": "no-store",
+      "x-stepaudio-preview": "mock",
+    });
+    const format = text(body.response_format, "wav");
+    const payload = format === "pcm" ? MOCK_PCM : MOCK_AUDIO;
+    const midpoint = Math.floor(payload.length / 2);
+    const chunks = format === "pcm" || body.stream_transport === "websocket"
+      ? [payload]
+      : [payload.subarray(0, midpoint), payload.subarray(midpoint)];
+    for (const [candidateIndex, artifact] of artifacts.entries()) {
+      for (const [index, chunk] of chunks.entries()) {
+        res.write(`data: ${JSON.stringify({
+          type: "audio",
+          candidate_index: candidateIndex,
+          sequence: index + 1,
+          audio: chunk.toString("base64"),
+        })}\n\n`);
+      }
+    }
+    res.write(`data: ${JSON.stringify({
+      type: "complete",
+      artifacts,
+      warnings: ["UI Preview Mock：未调用真实 API。"],
+    })}\n\n`);
+    res.end();
     return true;
   }
 

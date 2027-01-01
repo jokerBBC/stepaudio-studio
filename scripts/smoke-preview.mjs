@@ -40,7 +40,7 @@ try {
   if (status.headers.get("x-stepaudio-preview") !== "mock") throw new Error("Mock marker header is missing");
   const statusPayload = await status.json();
   if (!statusPayload.auth?.configured) throw new Error("Mock auth was not configured");
-  if (statusPayload.config?.version !== "0.3.5-preview") throw new Error("Preview version marker is missing");
+  if (statusPayload.config?.version !== "0.3.6-preview") throw new Error("Preview version marker is missing");
 
   for (const endpoint of ["/api/voices", "/api/artifacts", "/api/transcripts", "/api/music/jobs"]) {
     const response = await fetch(`${parsed.origin}${endpoint}`);
@@ -55,6 +55,20 @@ try {
   });
   const ttsPayload = await tts.json();
   if (!ttsPayload.artifacts?.length) throw new Error("Mock TTS did not return an artifact");
+
+  const stream = await fetch(`${parsed.origin}/api/tts/stream`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ text: "流式预览测试", voice: "voice-warm-female", candidate_count: 3, stream_format: "sse", stream_transport: "websocket" }),
+  });
+  const streamBody = await stream.text();
+  if (!stream.headers.get("content-type")?.includes("text/event-stream")) throw new Error("Mock TTS stream content type is wrong");
+  if (!streamBody.includes('"type":"audio"') || !streamBody.includes('"type":"complete"')) {
+    throw new Error("Mock TTS stream events are missing");
+  }
+  for (const candidateIndex of [0, 1, 2]) {
+    if (!streamBody.includes(`"candidate_index":${candidateIndex}`)) throw new Error(`Mock TTS candidate ${candidateIndex} is missing`);
+  }
 
   const submit = await fetch(`${parsed.origin}/api/music/submit`, {
     method: "POST",
@@ -77,7 +91,7 @@ try {
   if (audio.headers.get("content-type") !== "audio/wav") throw new Error("Mock audio content type is wrong");
   if ((await audio.arrayBuffer()).byteLength < 44) throw new Error("Mock audio is not a WAV payload");
 
-  console.log("UI preview smoke passed: loopback, mock APIs, TTS, Music, and WAV playback payload.");
+  console.log("UI preview smoke passed: loopback, mock APIs, TTS streaming, Music, and WAV playback payload.");
 } finally {
   if (child.exitCode === null && child.signalCode === null) {
     child.kill("SIGTERM");

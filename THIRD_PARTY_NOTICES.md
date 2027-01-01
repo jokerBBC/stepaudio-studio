@@ -7,6 +7,7 @@ The built server and frontend include third-party npm packages under their own l
 - `@modelcontextprotocol/sdk` — MIT
 - `fastify` — MIT; transitive dependencies retain their own licenses
 - `zod` — MIT
+- `ws` — MIT
 - `react` / `react-dom` — MIT
 
 Build tooling includes `esbuild`, `vite`, `typescript`, and `vitest`; these are not required at runtime after packaging.

@@ -12,6 +12,7 @@ import { MusicClient } from "./music.js";
 import { AsrClient, type AsrOptions } from "./asr.js";
 import { CustomVoiceStore } from "./custom-voices.js";
 import { VoiceTools } from "./voice-tools.js";
+import type { TtsWebSocketFactory } from "./tts-stream.js";
 import {
   asrFileSchema,
   asrWebSchema,
@@ -58,7 +59,12 @@ export class Studio {
   readonly voiceTools: VoiceTools;
   readonly #env: NodeJS.ProcessEnv;
 
-  constructor(options: { home?: string; env?: NodeJS.ProcessEnv; fetchImpl?: typeof fetch } = {}) {
+  constructor(options: {
+    home?: string;
+    env?: NodeJS.ProcessEnv;
+    fetchImpl?: typeof fetch;
+    webSocketFactory?: TtsWebSocketFactory;
+  } = {}) {
     this.#env = options.env ?? process.env;
     this.config = new ConfigStore(options.home);
     this.credentials = new CredentialStore(this.config.credentialsPath);
@@ -72,6 +78,7 @@ export class Studio {
       artifacts: (outputDir, kind) => new ArtifactStore(outputDir, kind),
       ...(options.env ? { env: options.env } : {}),
       ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}),
+      ...(options.webSocketFactory ? { webSocketFactory: options.webSocketFactory } : {}),
     });
     this.music = new MusicClient({
       config: this.config,
@@ -132,6 +139,7 @@ export class Studio {
       volume: dto.volume,
       textNormalization: dto.text_normalization,
       streamFormat: dto.stream_format,
+      streamTransport: dto.stream_transport,
       returnUrl: dto.return_url,
       timestamp: dto.timestamp,
       candidateCount: dto.candidate_count,
@@ -145,10 +153,17 @@ export class Studio {
     };
   }
 
-  async synthesize(input: unknown, signal?: AbortSignal) {
+  async synthesize(
+    input: unknown,
+    signal?: AbortSignal,
+    stream?: {
+      onAudio?: (chunk: Uint8Array, candidateIndex: number, sequence: number) => void | Promise<void>;
+      onSubtitle?: (subtitle: import("../shared/types.js").TtsSubtitle, candidateIndex: number) => void | Promise<void>;
+    },
+  ) {
     const parsed = ttsInputSchema.safeParse(input);
     if (!parsed.success) throw this.validationError(parsed.error);
-    return this.client.synthesize(this.toTtsInput(parsed.data), signal);
+    return this.client.synthesize(this.toTtsInput(parsed.data), signal, stream);
   }
 
   async generateGen(input: unknown, signal?: AbortSignal) {

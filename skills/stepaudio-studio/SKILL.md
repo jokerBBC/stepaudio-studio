@@ -39,7 +39,8 @@ description: 使用 StepAudio Studio 生成 TTS、场景音频、音乐、语音
 - `speed`：0.5–2.0；`volume`：0.1–2.0。
 - `sample_rate`：8000、16000、22050、24000、48000。
 - 默认 `candidate_count=1`。用户明确需要多个候选时才使用 3；多个候选由独立请求生成，可能分别计费。
-- M3 只支持 TTS 非流式二进制音频。`return_url=true`、`timestamp=true` 或 `stream_format=sse` 会返回明确的“暂不支持”错误。
+- 支持 `stream_format=sse`，并可选择 `stream_transport=sse|websocket`；WebUI 会增量播放，最终仍原子保存完整音频。MCP 不返回 Base64。低延迟场景优先 WebSocket；SSE 压缩格式可能回退到完整音频播放。
+- `timestamp=true` 仅与 `stream_format=sse` 组合使用；`return_url=true` 暂不支持。
 - `output_path` 相对 `<outputDir>/tts` 解析，且必须位于输出目录内；不能写入插件包目录。
 - 自定义音色只有 `usable_for_tts=true` 时才能传给 `voice`；正式克隆音色使用 `upstream_voice_id`。
 

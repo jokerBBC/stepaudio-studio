@@ -4,6 +4,7 @@ import type {
   CustomVoiceRecord,
   PublicMusicJob,
   PublicConfig,
+  TtsSubtitle,
   TranscriptRecord,
   Voice,
 } from "../../src/shared/types.js";
@@ -47,6 +48,40 @@ export class ApiError extends Error {
   }
 }
 
+interface ApiErrorBody {
+  message?: string;
+  code?: string;
+  retryable?: boolean;
+  reason?: string;
+  possible_causes?: string[];
+  solutions?: string[];
+  upstream_code?: string;
+  request_id?: string;
+  retry_after_seconds?: number;
+  status?: number;
+}
+
+function apiErrorFromBody(error: ApiErrorBody | undefined, status: number): ApiError {
+  return new ApiError(
+    error?.message ?? `请求失败（HTTP ${status}）`,
+    error?.code ?? "INTERNAL",
+    error?.status ?? status,
+    {
+      retryable: error?.retryable,
+      reason: error?.reason,
+      possibleCauses: Array.isArray(error?.possible_causes)
+        ? error.possible_causes.filter((item): item is string => typeof item === "string")
+        : [],
+      solutions: Array.isArray(error?.solutions)
+        ? error.solutions.filter((item): item is string => typeof item === "string")
+        : [],
+      upstreamCode: error?.upstream_code,
+      requestId: error?.request_id,
+      retryAfterSeconds: error?.retry_after_seconds,
+    },
+  );
+}
+
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   if (init.body !== undefined) headers.set("content-type", "application/json");
@@ -58,38 +93,10 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!response.ok) {
     const payload = (await response.json().catch(() => undefined)) as
       | {
-          error?: {
-            message?: string;
-            code?: string;
-            retryable?: boolean;
-            reason?: string;
-            possible_causes?: string[];
-            solutions?: string[];
-            upstream_code?: string;
-            request_id?: string;
-            retry_after_seconds?: number;
-          };
+          error?: ApiErrorBody;
         }
       | undefined;
-    const error = payload?.error;
-    throw new ApiError(
-      error?.message ?? `请求失败（HTTP ${response.status}）`,
-      error?.code ?? "INTERNAL",
-      response.status,
-      {
-        retryable: error?.retryable,
-        reason: error?.reason,
-        possibleCauses: Array.isArray(error?.possible_causes)
-          ? error.possible_causes.filter((item): item is string => typeof item === "string")
-          : [],
-        solutions: Array.isArray(error?.solutions)
-          ? error.solutions.filter((item): item is string => typeof item === "string")
-          : [],
-        upstreamCode: error?.upstream_code,
-        requestId: error?.request_id,
-        retryAfterSeconds: error?.retry_after_seconds,
-      },
-    );
+    throw apiErrorFromBody(payload?.error, response.status);
   }
   return (await response.json()) as T;
 }
@@ -115,6 +122,88 @@ export interface TtsResponse {
   route: string;
   artifacts: ArtifactMetadata[];
   warnings: string[];
+}
+
+export type TtsStreamEvent =
+  | { type: "audio"; candidate_index: number; sequence: number; audio: string }
+  | { type: "subtitle"; candidate_index: number; subtitle: TtsSubtitle }
+  | { type: "complete"; artifacts: ArtifactMetadata[]; warnings: string[] }
+  | {
+      type: "error";
+      error: {
+        message?: string;
+        code?: string;
+        retryable?: boolean;
+        reason?: string;
+        possible_causes?: string[];
+        solutions?: string[];
+        upstream_code?: string;
+        request_id?: string;
+        retry_after_seconds?: number;
+        status?: number;
+      };
+    };
+
+function streamApiError(event: Extract<TtsStreamEvent, { type: "error" }>): ApiError {
+  return apiErrorFromBody(event.error, event.error.status ?? 500);
+}
+
+export async function streamTts(
+  payload: Record<string, unknown>,
+  onEvent: (event: TtsStreamEvent) => void | Promise<void>,
+  signal?: AbortSignal,
+): Promise<TtsResponse> {
+  const response = await fetch("/api/tts/stream", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(payload),
+    ...(signal ? { signal } : {}),
+  });
+  if (!response.ok || !response.body) {
+    const body = await response.json().catch(() => undefined) as { error?: ApiErrorBody } | undefined;
+    throw apiErrorFromBody(body?.error, response.status);
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let completed: TtsResponse | undefined;
+  const consume = async (block: string) => {
+    const data = block
+      .split(/\r?\n/)
+      .filter((line) => line.startsWith("data:"))
+      .map((line) => line.slice(5).trimStart())
+      .join("\n");
+    if (!data) return;
+    const event = JSON.parse(data) as TtsStreamEvent;
+    await onEvent(event);
+    if (event.type === "error") throw streamApiError(event);
+    if (event.type === "complete") {
+      completed = { model: "stepaudio-3-tts", route: "", artifacts: event.artifacts, warnings: event.warnings };
+    }
+  };
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) {
+        buffer += decoder.decode();
+        break;
+      }
+      buffer += decoder.decode(value, { stream: true });
+      let match: RegExpExecArray | null;
+      while ((match = /\r?\n\r?\n/.exec(buffer))) {
+        const block = buffer.slice(0, match.index);
+        buffer = buffer.slice(match.index + match[0].length);
+        await consume(block);
+      }
+    }
+    if (buffer.trim()) await consume(buffer);
+  } finally {
+    await reader.cancel().catch(() => undefined);
+    reader.releaseLock();
+  }
+  if (!completed) throw new ApiError("流式连接在完成前结束。", "UPSTREAM_UNAVAILABLE", 502, { retryable: true });
+  return completed;
 }
 
 export interface GenResponse {
