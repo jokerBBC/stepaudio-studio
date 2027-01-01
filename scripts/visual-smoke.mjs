@@ -13,10 +13,16 @@ if (!browser || !outputDir) {
 }
 
 const profile = await mkdtemp(path.join(tmpdir(), "stepaudio-edge-profile-"));
+const home = await mkdtemp(path.join(tmpdir(), "stepaudio-visual-home-"));
 await mkdir(outputDir, { recursive: true });
 const server = spawn(process.execPath, [path.join(root, "dist/webui/server.mjs"), "--no-open"], {
   cwd: root,
-  env: { ...process.env, STEPFUN_API_KEY: "visual-smoke-fake-key" },
+  env: (() => {
+    const env = { ...process.env, STEPAUDIO_HOME: home, STEPFUN_API_KEY: "visual-smoke-fake-key" };
+    delete env.STEPAUDIO_CONFIG_PATH;
+    delete env.STEPAUDIO_API_KEY;
+    return env;
+  })(),
   stdio: ["ignore", "pipe", "pipe"],
 });
 let serverError = "";
@@ -70,4 +76,5 @@ try {
   server.kill("SIGTERM");
   await new Promise((resolve) => server.once("close", resolve));
   await rm(profile, { recursive: true, force: true });
+  await rm(home, { recursive: true, force: true });
 }

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { link, open, unlink } from "node:fs/promises";
+import { constants } from "node:fs";
+import { copyFile, link, open, unlink } from "node:fs/promises";
 import path from "node:path";
 import { StudioError } from "./errors.js";
 import { atomicWriteJson } from "./fs-utils.js";
@@ -21,6 +22,12 @@ const MIME_TYPES: Record<ResponseFormat, string> = {
   opus: "audio/ogg",
   pcm: "audio/pcm",
 };
+
+const COPY_FALLBACK_CODES = new Set(["EPERM", "ENOTSUP", "EXDEV", "ENOSYS", "EINVAL", "EACCES"]);
+
+export function shouldUseCopyFallback(code: string | undefined): boolean {
+  return code !== undefined && COPY_FALLBACK_CODES.has(code);
+}
 
 export function candidatePath(requested: string | undefined, extension: ResponseFormat, index: number): string | undefined {
   if (!requested || index === 0) return requested;
@@ -77,11 +84,26 @@ export async function saveAudioArtifact(options: {
   try {
     await link(temporary, target);
   } catch (error) {
-    await unlink(temporary).catch(() => undefined);
-    if ((error as NodeJS.ErrnoException).code === "EEXIST") {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === "EEXIST") {
+      await unlink(temporary).catch(() => undefined);
       throw new StudioError("PATH_NOT_ALLOWED", "输出文件已存在，请更换 output_path。");
     }
-    throw error;
+    if (shouldUseCopyFallback(code)) {
+      try {
+        await copyFile(temporary, target, constants.COPYFILE_EXCL);
+      } catch (copyError) {
+        await unlink(temporary).catch(() => undefined);
+        if ((copyError as NodeJS.ErrnoException).code === "EEXIST") {
+          throw new StudioError("PATH_NOT_ALLOWED", "输出文件已存在，请更换 output_path。");
+        }
+        await unlink(target).catch(() => undefined);
+        throw copyError;
+      }
+    } else {
+      await unlink(temporary).catch(() => undefined);
+      throw error;
+    }
   }
   await unlink(temporary).catch(() => undefined);
 

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, open, realpath, rename, unlink } from "node:fs/promises";
+import { access, mkdir, open, realpath, rename, unlink } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { StudioError } from "./errors.js";
@@ -66,6 +66,26 @@ export async function ensureSafeDirectory(directory: string): Promise<string> {
   const canonical = await realpath(resolved);
   assertOutsidePlugin(canonical);
   return canonical;
+}
+
+export async function quarantineInvalidFile(filePath: string): Promise<void> {
+  const backup = `${filePath}.corrupt-${Date.now()}-${randomUUID()}`;
+  await rename(filePath, backup).catch(() => undefined);
+}
+
+export async function findExistingAncestor(directory: string): Promise<string> {
+  let current = path.resolve(directory);
+  while (true) {
+    try {
+      await access(current);
+      return current;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      const parent = path.dirname(current);
+      if (parent === current) return current;
+      current = parent;
+    }
+  }
 }
 
 export function normalizeBaseUrl(

@@ -192,9 +192,9 @@ export class AsrClient {
         throw new StudioError("UPSTREAM_INVALID_RESPONSE", "ASR 未返回 SSE 流。", { requestId });
       }
       let finalText = "";
-      let deltaText = "";
       let segments: AsrSegment[] = [];
       let usage: Record<string, unknown> | undefined;
+      let sawDone = false;
       for await (const data of sseData(response)) {
         if (data === "[DONE]") break;
         let event: Record<string, unknown>;
@@ -224,35 +224,54 @@ export class AsrClient {
           });
         }
         if (type === "transcript.text.delta") {
-          const delta = event["delta"] ?? event["text"];
-          if (typeof delta === "string") deltaText += delta;
+          continue;
         }
         if (type === "transcript.text.done") {
-          if (typeof event["text"] === "string") finalText = event["text"];
+          if (typeof event["text"] !== "string") {
+            throw new StudioError(
+              "UPSTREAM_INVALID_RESPONSE",
+              "ASR 完成事件缺少最终文本；未保存转写。",
+              { requestId },
+            );
+          }
+          sawDone = true;
+          finalText = event["text"];
           segments = parseSegments(event["segments"] ?? event["utterances"]);
           const parsedUsage = asRecord(event["usage"]);
           if (parsedUsage) usage = parsedUsage;
         }
       }
-      const text = finalText || deltaText;
-      return this.#transcripts.add({
-        text,
-        segments,
-        model: options.model,
-        language: options.language,
-        sourceName: path.basename(filename),
-        bytes: bytes.byteLength,
-        route: snapshot.route,
-        authMode: snapshot.authMode,
-        region: snapshot.region,
-        ...(usage ? { usage } : {}),
-      });
+      if (!sawDone) {
+        throw new StudioError(
+          "UPSTREAM_INVALID_RESPONSE",
+          "ASR 流缺少 transcript.text.done，结果不完整；未保存转写。",
+          { requestId },
+        );
+      }
+      try {
+        return await this.#transcripts.add({
+          text: finalText,
+          segments,
+          model: options.model,
+          language: options.language,
+          sourceName: path.basename(filename),
+          bytes: bytes.byteLength,
+          route: snapshot.route,
+          authMode: snapshot.authMode,
+          region: snapshot.region,
+          ...(usage ? { usage } : {}),
+        });
+      } catch (error) {
+        if (error instanceof StudioError) throw error;
+        throw new StudioError("INTERNAL", "转写已完成但本地记录保存失败；请不要盲目重试。", { cause: error });
+      }
     } catch (error) {
       if (error instanceof StudioError) throw error;
       if (controller.signal.aborted) {
         throw new StudioError(
           signal?.aborted ? "CANCELLED" : "UPSTREAM_UNAVAILABLE",
           signal?.aborted ? "转写已取消；取消本地等待不保证上游不计费。" : "语音识别超时。",
+          { retryable: !signal?.aborted },
         );
       }
       throw upstreamUnavailable("无法连接 StepAudio ASR 服务，请检查网络后重试。", error);
@@ -264,7 +283,12 @@ export class AsrClient {
 
   async transcribeFile(filePath: string, options: AsrOptions, signal?: AbortSignal): Promise<TranscriptRecord> {
     const resolved = path.resolve(filePath);
-    const info = await stat(resolved);
+    let info;
+    try {
+      info = await stat(resolved);
+    } catch (error) {
+      throw new StudioError("INVALID_INPUT", "无法读取音频路径。", { cause: error });
+    }
     if (!info.isFile()) throw new StudioError("INVALID_INPUT", "音频路径不是文件。");
     if (info.size > MAX_AUDIO_BYTES) throw new StudioError("FILE_TOO_LARGE", "音频文件必须小于 100 MB。");
     const bytes = await readFile(resolved);

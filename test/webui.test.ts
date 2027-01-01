@@ -126,6 +126,23 @@ describe("WebUI security and API", () => {
     expect(response.body).not.toContain("webui-host-secret");
   });
 
+  it("treats malformed cookie encoding as unauthenticated without a 500", async () => {
+    const malformed = await controls.app.inject({
+      method: "GET",
+      url: "/api/status",
+      headers: { host, cookie: "stepaudio_session=%E0%A4%A" },
+    });
+    expect(malformed.statusCode).toBe(401);
+
+    cookie = await exchangeTicket();
+    const mixed = await controls.app.inject({
+      method: "GET",
+      url: "/api/status",
+      headers: { host, cookie: `stepaudio_session=%E0%A4%A; ${cookie}` },
+    });
+    expect(mixed.statusCode).toBe(200);
+  });
+
   it("serves imported voice previews with metadata and Range support", async () => {
     cookie = await exchangeTicket();
     const voices = await controls.app.inject({ method: "GET", url: "/api/voices", headers: { host, cookie } });

@@ -9,9 +9,12 @@ const root = process.env.STEPAUDIO_SMOKE_ROOT
   ? path.resolve(process.env.STEPAUDIO_SMOKE_ROOT)
   : fileURLToPath(new URL("../", import.meta.url));
 const home = await mkdtemp(path.join(tmpdir(), "stepaudio-webui-smoke-"));
+const env = { ...process.env, STEPAUDIO_HOME: home, STEPFUN_API_KEY: "smoke-fake-host-key" };
+delete env.STEPAUDIO_CONFIG_PATH;
+delete env.STEPAUDIO_API_KEY;
 const child = spawn(process.execPath, [path.join(root, "dist/webui/server.mjs"), "--no-open"], {
   cwd: root,
-  env: { ...process.env, STEPAUDIO_HOME: home, STEPFUN_API_KEY: "smoke-fake-host-key" },
+  env,
   stdio: ["ignore", "pipe", "pipe"],
 });
 let stderr = "";
@@ -35,6 +38,10 @@ try {
   });
   const parsed = new URL(url);
   if (parsed.hostname !== "127.0.0.1") throw new Error("WebUI did not bind to loopback");
+  const shell = await fetch(`${parsed.origin}/`);
+  if (!shell.ok || !shell.headers.get("content-type")?.includes("text/html")) {
+    throw new Error("WebUI static shell is missing");
+  }
   const token = new URLSearchParams(parsed.hash.slice(1)).get("token");
   if (!token) throw new Error("WebUI URL did not contain a one-time ticket");
   const session = await fetch(`${parsed.origin}/api/session`, {

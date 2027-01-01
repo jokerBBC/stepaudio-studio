@@ -289,6 +289,7 @@ select { cursor: pointer; }
 .job-status.pending, .job-status.running { color: var(--warn); border-color: rgba(242, 188, 102, 0.25); background: rgba(242, 188, 102, 0.07); }
 .job-status.success { color: var(--ok); border-color: rgba(88, 214, 163, 0.25); background: rgba(88, 214, 163, 0.07); }
 .job-status.failed { color: var(--danger); border-color: rgba(255, 125, 134, 0.25); background: rgba(255, 125, 134, 0.07); }
+.job-status.unknown { color: var(--warn); border-color: rgba(242, 188, 102, 0.3); background: rgba(242, 188, 102, 0.09); }
 .active-job { border-bottom: 1px solid var(--border-soft); padding-bottom: 16px; margin-bottom: 16px; }
 .active-job h3 { margin: 0 0 8px; font-size: 14px; line-height: 1.55; }
 .active-job p { margin: 6px 0; }

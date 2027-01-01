@@ -18,6 +18,8 @@ with ZipFile(archive_path) as archive:
     names = archive.namelist()
     if "step.plugin.json" not in names:
         raise SystemExit("Missing step.plugin.json")
+    if "web/dist/index.html" not in names:
+        raise SystemExit("Missing web/dist/index.html")
     if archive.testzip() is not None:
         raise SystemExit("Archive CRC check failed")
     for name in names:
@@ -39,6 +41,8 @@ with TemporaryDirectory(prefix="stepaudio-package-") as temporary:
         archive.extractall(extracted)
     env = os.environ.copy()
     env["STEPAUDIO_SMOKE_ROOT"] = str(extracted)
+    env.pop("STEPAUDIO_CONFIG_PATH", None)
+    env.pop("STEPAUDIO_API_KEY", None)
     for script in ["scripts/smoke-mcp.mjs", "scripts/smoke-webui.mjs"]:
         subprocess.run([node, str(root / script)], cwd=root, env=env, check=True)
 

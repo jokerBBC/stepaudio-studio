@@ -117,6 +117,68 @@ describe("Voice design and clone", () => {
     expect(requests[0]?.url).toBe("/step_plan/v1/audio/voices");
   });
 
+  it("rejects missing or non-clone previews before contacting upstream", async () => {
+    const studio = await createStudio();
+    await expect(studio.cloneVoiceCreate({
+      file_id: "file-voice-123",
+      name: "正式克隆",
+      description: "温暖",
+      preview_voice_id: "voice-missing",
+      confirm_create: true,
+    })).rejects.toMatchObject({ code: "ARTIFACT_NOT_FOUND" });
+    expect(requests).toHaveLength(0);
+
+    const designed = await studio.designVoicePreview({
+      name: "设计音色",
+      description: "温暖女声",
+      sample_text: "你好。",
+    });
+    const requestCount = requests.length;
+    await expect(studio.cloneVoiceCreate({
+      file_id: "file-voice-123",
+      name: "正式克隆",
+      description: "温暖",
+      preview_voice_id: designed.id,
+      confirm_create: true,
+    })).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    expect(requests).toHaveLength(requestCount);
+  });
+
+  it("binds a formal clone to its preview and rejects duplicate creation", async () => {
+    const referencePath = path.join(root, "reference.mp3");
+    await writeFile(referencePath, Buffer.from("mock-reference-audio"));
+    const studio = await createStudio();
+    const preview = await studio.cloneVoicePreviewFile({
+      file_path: referencePath,
+      sample_text: "你好，这是克隆试听。",
+      name: "我的克隆音色",
+      description: "温暖自然",
+    });
+
+    const created = await studio.cloneVoiceCreate({
+      file_id: preview.fileId,
+      name: "正式克隆",
+      description: "温暖",
+      preview_voice_id: preview.voice.id,
+      confirm_create: true,
+    });
+    expect(created).toMatchObject({
+      id: preview.voice.id,
+      source: "cloned",
+      usableForTts: true,
+      upstreamId: "voice-upstream-123",
+    });
+    const requestCount = requests.length;
+    await expect(studio.cloneVoiceCreate({
+      file_id: preview.fileId,
+      name: "重复创建",
+      description: "温暖",
+      preview_voice_id: preview.voice.id,
+      confirm_create: true,
+    })).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    expect(requests).toHaveLength(requestCount);
+  });
+
   it("creates a design preview through Gen and marks it as preview-only", async () => {
     const studio = await createStudio();
     const name = "三十岁左右的女声，温暖低沉，语速偏慢，像";
@@ -187,5 +249,33 @@ describe("Voice design and clone", () => {
       }),
     ).rejects.toMatchObject({ code: "UNSUPPORTED_MEDIA_TYPE" });
     expect(requests).toHaveLength(0);
+  });
+
+  it("does not contact upstream when a voice request is already cancelled", async () => {
+    const studio = await createStudio();
+    const controller = new AbortController();
+    controller.abort();
+
+    await expect(studio.designVoicePreview({
+      name: "取消设计",
+      description: "温暖女声",
+      sample_text: "你好。",
+    }, controller.signal)).rejects.toMatchObject({ code: "CANCELLED" });
+    expect(requests).toHaveLength(0);
+  });
+
+  it("persists custom voice deletion before removing its preview", async () => {
+    const studio = await createStudio();
+    const voice = await studio.designVoicePreview({
+      name: "待删除音色",
+      description: "温暖女声",
+      sample_text: "你好。",
+    });
+
+    await studio.deleteCustomVoice(voice.id);
+    await expect(studio.previews.get(voice.id)).rejects.toMatchObject({ code: "ARTIFACT_NOT_FOUND" });
+    const restarted = new Studio({ home: path.join(root, "home"), env: { STEPFUN_API_KEY: "voice-host-secret" } });
+    await restarted.initialize();
+    expect(restarted.customVoices.list()).toHaveLength(0);
   });
 });

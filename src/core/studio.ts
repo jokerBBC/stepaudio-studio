@@ -37,7 +37,9 @@ import type {
   AuthSnapshot,
   PublicConfig,
   GenInput,
+  MusicJob,
   MusicInput,
+  PublicMusicJob,
   TtsInput,
   Voice,
 } from "../shared/types.js";
@@ -98,7 +100,8 @@ export class Studio {
 
   async initialize(): Promise<void> {
     await this.config.load();
-    await this.credentials.load();
+    if (this.config.get().authMode === "independent_api") await this.credentials.load();
+    else this.credentials.unload();
     await this.previews.load();
     await this.jobs.load();
     await this.transcripts.load();
@@ -174,20 +177,25 @@ export class Studio {
     return this.client.generateGen(genInput, signal);
   }
 
-  async submitMusic(input: unknown) {
+  async submitMusic(input: unknown, signal?: AbortSignal) {
     const parsed = musicSubmitSchema.safeParse(input);
     if (!parsed.success) throw this.validationError(parsed.error);
-    return this.music.submit(this.toMusicInput(parsed.data));
+    return this.music.submit(this.toMusicInput(parsed.data), signal);
   }
 
-  async queryMusic(input: unknown) {
+  async queryMusic(input: unknown, signal?: AbortSignal) {
     const parsed = musicQuerySchema.safeParse(input);
     if (!parsed.success) throw this.validationError(parsed.error);
-    return this.music.query(parsed.data.job_id);
+    return this.music.query(parsed.data.job_id, signal);
   }
 
-  listMusicJobs() {
-    return this.jobs.list();
+  toPublicMusicJob(job: MusicJob): PublicMusicJob {
+    const { accountId: _accountId, fingerprint: _fingerprint, ...publicJob } = job;
+    return publicJob;
+  }
+
+  listMusicJobs(): PublicMusicJob[] {
+    return this.jobs.list().map((job) => this.toPublicMusicJob(job));
   }
 
   async transcribeFile(input: unknown, signal?: AbortSignal) {
@@ -210,13 +218,21 @@ export class Studio {
     return this.transcripts.list();
   }
 
-  async cloneVoicePreviewFile(input: unknown) {
+  async cloneVoicePreviewFile(input: unknown, signal?: AbortSignal) {
     const parsed = voiceCloneFileSchema.safeParse(input);
     if (!parsed.success) throw this.validationError(parsed.error);
     const value = parsed.data;
     const filePath = path.resolve(value.file_path);
-    const info = await stat(filePath);
+    let info;
+    try {
+      info = await stat(filePath);
+    } catch (error) {
+      throw new StudioError("INVALID_INPUT", "无法读取参考音频路径。", { cause: error });
+    }
     if (!info.isFile()) throw new StudioError("INVALID_INPUT", "参考音频路径不是文件。");
+    if (info.size > 128 * 1024 * 1024) {
+      throw new StudioError("FILE_TOO_LARGE", "参考音频必须小于 128 MB。");
+    }
     const bytes = await readFile(filePath);
     return this.voiceTools.clonePreview({
       bytes,
@@ -226,11 +242,12 @@ export class Studio {
       description: value.description,
       language: value.language,
       confirmPaidApi: value.confirm_paid_api,
+      ...(signal ? { signal } : {}),
       ...(value.text !== undefined ? { text: value.text } : {}),
     });
   }
 
-  async cloneVoicePreviewWeb(input: unknown) {
+  async cloneVoicePreviewWeb(input: unknown, signal?: AbortSignal) {
     const parsed = voiceCloneWebSchema.safeParse(input);
     if (!parsed.success) throw this.validationError(parsed.error);
     const value = parsed.data;
@@ -246,11 +263,12 @@ export class Studio {
       description: value.description,
       language: value.language,
       confirmPaidApi: value.confirm_paid_api,
+      ...(signal ? { signal } : {}),
       ...(value.text !== undefined ? { text: value.text } : {}),
     });
   }
 
-  async cloneVoiceCreate(input: unknown) {
+  async cloneVoiceCreate(input: unknown, signal?: AbortSignal) {
     const parsed = voiceCloneCreateSchema.safeParse(input);
     if (!parsed.success) throw this.validationError(parsed.error);
     const value = parsed.data;
@@ -261,12 +279,13 @@ export class Studio {
       language: value.language,
       confirmCreate: value.confirm_create,
       confirmPaidApi: value.confirm_paid_api,
+      ...(signal ? { signal } : {}),
       ...(value.text !== undefined ? { text: value.text } : {}),
       ...(value.preview_voice_id !== undefined ? { previewVoiceId: value.preview_voice_id } : {}),
     });
   }
 
-  async designVoicePreview(input: unknown) {
+  async designVoicePreview(input: unknown, signal?: AbortSignal) {
     const parsed = voiceDesignSchema.safeParse(input);
     if (!parsed.success) throw this.validationError(parsed.error);
     const value = parsed.data;
@@ -276,22 +295,24 @@ export class Studio {
       sampleText: value.sample_text,
       language: value.language,
       confirmPaidApi: value.confirm_paid_api,
+      ...(signal ? { signal } : {}),
       ...(value.official_voice_id !== undefined ? { officialVoiceId: value.official_voice_id } : {}),
     });
   }
 
-  async testCustomVoice(input: unknown) {
+  async testCustomVoice(input: unknown, signal?: AbortSignal) {
     const parsed = voiceTestSchema.safeParse(input);
     if (!parsed.success) throw this.validationError(parsed.error);
     return this.voiceTools.testVoice({
       voiceId: parsed.data.voice_id,
       sampleText: parsed.data.sample_text,
       confirmPaidApi: parsed.data.confirm_paid_api,
+      ...(signal ? { signal } : {}),
     });
   }
 
   async deleteCustomVoice(id: string): Promise<void> {
-    this.customVoices.remove(id);
+    await this.customVoices.remove(id);
     await this.previews.remove(id);
   }
 
@@ -365,7 +386,7 @@ export class Studio {
 
   async listArtifacts(): Promise<ArtifactMetadata[]> {
     const kinds: ArtifactKind[] = ["tts", "gen", "music"];
-    const groups = await Promise.all(kinds.map((kind) => this.artifactStore(kind).list()));
+    const groups = await Promise.all(kinds.map((kind) => this.artifactStore(kind).list(100)));
     return groups.flat().sort((left, right) => right.createdAt.localeCompare(left.createdAt)).slice(0, 200);
   }
 

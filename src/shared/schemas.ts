@@ -245,8 +245,8 @@ export const voiceCloneCreateSchema = z
 
 export const voiceDesignSchema = z
   .object({
-    name: z.string().trim().min(1).max(100),
-    description: boundedText(500),
+    name: z.string().trim().min(1).max(20),
+    description: boundedText(480),
     sample_text: boundedText(500),
     language: z.string().trim().min(1).max(20).default("zh"),
     official_voice_id: z.string().trim().min(1).max(200).optional(),

@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 import { StudioError } from "./errors.js";
-import { atomicWriteJson } from "./fs-utils.js";
+import { atomicWriteJson, quarantineInvalidFile } from "./fs-utils.js";
 import { ASR_MODELS, type TranscriptRecord } from "../shared/types.js";
 
 const segmentSchema = z
@@ -44,18 +44,17 @@ export class TranscriptStore {
     try {
       raw = await readFile(this.filePath, "utf8");
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-        this.#records = [];
-        return;
-      }
-      throw new StudioError("INVALID_CONFIG", "无法读取转写记录。", { cause: error });
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") await quarantineInvalidFile(this.filePath);
+      this.#records = [];
+      return;
     }
     try {
       const parsed = z.array(transcriptSchema).max(1000).safeParse(JSON.parse(raw));
       if (!parsed.success) throw new Error("invalid transcripts");
       this.#records = parsed.data as TranscriptRecord[];
     } catch (error) {
-      throw new StudioError("INVALID_CONFIG", "转写记录格式无效。", { cause: error });
+      await quarantineInvalidFile(this.filePath);
+      this.#records = [];
     }
   }
 

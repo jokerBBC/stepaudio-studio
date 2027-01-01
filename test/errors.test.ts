@@ -29,6 +29,33 @@ describe("structured errors", () => {
     expect(payload.solutions).toContain("等待 12 秒后重试");
   });
 
+  it("maps quota-exhausted 429 responses to a non-retryable quota error", () => {
+    const error = mapHttpError(429, "insufficient_quota", "host_login", {
+      requestId: "req-quota-123",
+      retryAfterSeconds: 30,
+    });
+
+    expect(error).toMatchObject({
+      code: "UPSTREAM_QUOTA",
+      retryable: false,
+      status: 429,
+      upstreamCode: "insufficient_quota",
+      requestId: "req-quota-123",
+    });
+    expect(studioErrorPayload(error).solutions).toContain("补充额度后再重试");
+  });
+
+  it.each([502, 504])("maps HTTP %i to a retryable unavailable error", (status) => {
+    const error = mapHttpError(status, "server_error", "host_login");
+
+    expect(error).toMatchObject({
+      code: "UPSTREAM_UNAVAILABLE",
+      retryable: true,
+      status,
+      upstreamCode: "server_error",
+    });
+  });
+
   it("never serializes internal causes or arbitrary details", () => {
     const error = new StudioError("INTERNAL", "发生内部错误，请稍后重试。", {
       cause: new Error("host-secret stack trace"),

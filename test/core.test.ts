@@ -128,6 +128,31 @@ describe("M1 core", () => {
     expect(results.every((result) => result.warnings.length > 0)).toBe(true);
   });
 
+  it("keeps artifacts addressable by id beyond the history list limit", async () => {
+    const studio = await createStudio();
+    const created = [];
+    for (let index = 0; index < 101; index += 1) {
+      const results = await studio.synthesize({ text: `历史资产 ${index}` });
+      created.push(results[0]!.artifact);
+    }
+
+    const listed = await studio.listArtifacts();
+    expect(listed).toHaveLength(100);
+    const listedIds = new Set(listed.map((artifact) => artifact.id));
+    const omitted = created.find((artifact) => !listedIds.has(artifact.id));
+    expect(omitted).toBeDefined();
+    await expect(studio.getArtifact(omitted!.id)).resolves.toMatchObject({ id: omitted!.id });
+  });
+
+  it("lists and resolves artifacts saved in an output subdirectory", async () => {
+    const studio = await createStudio();
+    const results = await studio.synthesize({ text: "子目录资产", output_path: "nested/scene.mp3" });
+    const artifact = results[0]!.artifact;
+
+    expect((await studio.listArtifacts()).map((item) => item.id)).toContain(artifact.id);
+    await expect(studio.getArtifact(artifact.id)).resolves.toMatchObject({ id: artifact.id, path: artifact.path });
+  });
+
   it("generates Gen audio with the official roles and scripts structure", async () => {
     const studio = await createStudio();
     const result = await studio.generateGen({

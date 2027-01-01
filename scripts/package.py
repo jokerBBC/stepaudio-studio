@@ -23,6 +23,8 @@ required = [
     root / "dist" / "webui" / "server.mjs",
     root / "data" / "voices.json",
 ]
+if not (root / "web" / "dist" / "index.html").is_file():
+    raise ValueError("Missing web/dist/index.html; run npm run build before packaging")
 for directory in [root / "web" / "dist", root / "skills", root / "commands"]:
     required.extend(sorted(path for path in directory.rglob("*") if path.is_file()))
 
@@ -62,6 +64,14 @@ for path, name in files:
             raise ValueError(f"Local absolute path found in package file: {name}")
 
 expected = [(path.read_bytes(), name) for path, name in files]
+
+
+def comparable(path: Path, data: bytes) -> bytes:
+    if path.suffix.lower() in {".md", ".json", ".mjs", ".js", ".html", ".css", ".txt"}:
+        return data.replace(b"\r\n", b"\n")
+    return data
+
+
 if sum(len(data) for data, _ in expected) > 64 * 1024 * 1024 or len(expected) > 6000:
     raise ValueError("Expanded package exceeds plugin limits")
 
@@ -70,8 +80,9 @@ if output.exists():
         stored = archive.namelist()
         if stored != [name for _, name in expected] or archive.testzip() is not None:
             raise ValueError("Existing archive is stale or corrupt; remove it before packaging")
-        for data, name in expected:
-            if archive.read(name) != data:
+        expected_by_name = {name: data for data, name in expected}
+        for path, name in files:
+            if comparable(path, archive.read(name)) != comparable(path, expected_by_name[name]):
                 raise ValueError("Existing archive content differs; remove it before packaging")
     print(f"Package already up to date: {output}")
     raise SystemExit(0)

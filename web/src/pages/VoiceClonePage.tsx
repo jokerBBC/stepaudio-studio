@@ -5,6 +5,7 @@ import {
   cloneVoicePreview,
   testCustomVoice,
   voicePreviewUrl,
+  type VoiceClonePreviewResponse,
 } from "../api";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { ModelPicker } from "../components/ModelPicker";
@@ -36,12 +37,14 @@ export function VoiceClonePage({ auth, onChanged }: { auth: AuthSnapshot; onChan
   const [confirmPaid, setConfirmPaid] = useState(false);
   const [recording, setRecording] = useState(false);
   const [recordSeconds, setRecordSeconds] = useState(0);
+  const [preview, setPreview] = useState<VoiceClonePreviewResponse | null>(null);
   const [created, setCreated] = useState<CustomVoiceRecord | null>(null);
   const [testText, setTestText] = useState("然后当时让我觉得，哇，原来我可以找到自己之后，我可以专注于自己的内心，去去创造很多东西。所以那个时候，那个展览其实非常打开我，一个一个眼界的一个世界，我内心非常的触动。");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const recorderRef = useRef<WavRecorder | null>(null);
   const paid = auth.route === "pay_as_you_go";
+  const activeVoice = created ?? preview?.voice ?? null;
 
   useEffect(() => {
     if (!file) {
@@ -65,8 +68,13 @@ export function VoiceClonePage({ auth, onChanged }: { auth: AuthSnapshot; onChan
 
   useEffect(() => () => recorderRef.current?.cancel(), []);
 
+  useEffect(() => {
+    if (!created) setPreview(null);
+  }, [file, referenceText, language, name, description, testText, created]);
+
   function chooseFile(next: File | null) {
     setError(null);
+    setPreview(null);
     setCreated(null);
     if (!next) return;
     const extension = next.name.split(".").pop()?.toLowerCase();
@@ -88,6 +96,7 @@ export function VoiceClonePage({ auth, onChanged }: { auth: AuthSnapshot; onChan
       await recorder.start();
       recorderRef.current = recorder;
       setFile(null);
+      setPreview(null);
       setCreated(null);
       setRecordSeconds(0);
       setRecording(true);
@@ -108,6 +117,7 @@ export function VoiceClonePage({ auth, onChanged }: { auth: AuthSnapshot; onChan
         return;
       }
       setFile(result.file);
+      setPreview(null);
       setCreated(null);
     } catch {
       setError(t("录音保存失败，请重试。"));
@@ -117,6 +127,7 @@ export function VoiceClonePage({ auth, onChanged }: { auth: AuthSnapshot; onChan
   async function createClone(event: FormEvent) {
     event.preventDefault();
     setError(null);
+    if (created) return;
     if (!file) {
       setError(t("请选择或录制参考音频。"));
       return;
@@ -135,16 +146,21 @@ export function VoiceClonePage({ auth, onChanged }: { auth: AuthSnapshot; onChan
     }
     setBusy(true);
     try {
-      const preview = await cloneVoicePreview({
-        audio_base64: await fileToBase64(file),
-        filename: file.name,
-        text: referenceText,
-        sample_text: testText,
-        name,
-        description,
-        language,
-        confirm_paid_api: confirmPaid,
-      });
+      if (!preview) {
+        const result = await cloneVoicePreview({
+          audio_base64: await fileToBase64(file),
+          filename: file.name,
+          text: referenceText,
+          sample_text: testText,
+          name,
+          description,
+          language,
+          confirm_paid_api: confirmPaid,
+        });
+        setPreview(result);
+        await onChanged();
+        return;
+      }
       const voice = await cloneVoiceCreate({
         file_id: preview.fileId,
         preview_voice_id: preview.voice.id,
@@ -192,7 +208,7 @@ export function VoiceClonePage({ auth, onChanged }: { auth: AuthSnapshot; onChan
         <div>
           <p className="eyebrow">Voice library · Voice clone</p>
           <h1>{t("声音克隆")}</h1>
-          <p className="muted">{t("用 5–18 秒音频克隆一个声音。")}</p>
+          <p className="muted">{t("上传 5–18 秒 mp3/wav 参考音频，先生成试听，确认后再创建正式音色。")}</p>
         </div>
       </div>
 
@@ -253,24 +269,35 @@ export function VoiceClonePage({ auth, onChanged }: { auth: AuthSnapshot; onChan
               {t("我确认拥有此声音的权利，并同意服务条款。")}
             </label>
             {paid ? <label className="check-field paid-confirm"><input type="checkbox" checked={confirmPaid} onChange={(event) => setConfirmPaid(event.target.checked)} />{t("我确认当前为按量付费渠道，本次克隆可能产生真实费用。")}</label> : null}
-            <ErrorMessage error={error} fallback={t("创建克隆音色失败。")} />
+            <ErrorMessage error={error} fallback={preview ? t("创建克隆音色失败。") : t("克隆试听失败。")} />
             <div className="submit-row">
-              <button className="button primary" type="submit" disabled={busy || !file || !authorized || recording}>
-                {busy ? t("正在处理…") : t("克隆声音，并同意服务条款")}
+              <button className="button primary" type="submit" disabled={busy || !file || !authorized || recording || Boolean(created)}>
+                {busy
+                  ? t("正在处理…")
+                  : created
+                    ? t("正式音色已创建，可用于 TTS。")
+                    : preview
+                      ? t("确认创建正式音色")
+                      : t("生成克隆试听")}
               </button>
               <ModelPicker
                 options={VOICE_CLONE_MODEL_OPTIONS}
                 value="stepaudio-3-tts"
-                disabled={busy || !file || !authorized || recording || !auth.configured}
+                disabled={busy || !file || !authorized || recording || Boolean(created) || !auth.configured}
               />
             </div>
           </form>
         </section>
 
-        <section className={`panel clone-step ${created ? "active" : ""}`}>
+        <section className={`panel clone-step ${created ? "completed" : preview ? "active" : ""}`}>
           <div className="clone-step-heading">
-            <span className="step-number">3</span>
-            <div><h2>{t("对比与测试")}</h2><p>{t("对比原始录音与克隆效果，然后用自定义文本测试。")}</p></div>
+            <span className="step-number">{created ? "✓" : "3"}</span>
+            <div>
+              <h2>{created ? t("对比与测试") : t("试听确认")}</h2>
+              <p>{created
+                ? t("对比原始录音与克隆效果，然后用自定义文本测试。")
+                : t("试听满意后，返回上一步点击“确认创建正式音色”。")}</p>
+            </div>
           </div>
           <div className="clone-compare-grid">
             <div className="clone-audio-card">
@@ -278,10 +305,11 @@ export function VoiceClonePage({ auth, onChanged }: { auth: AuthSnapshot; onChan
               {originalUrl ? <audio controls preload="metadata" src={originalUrl} /> : <p className="hint">—</p>}
             </div>
             <div className="clone-audio-card">
-              <span>{created ? `${t("已生成")} · ${created.name}` : t("已生成 · 我的声音")}</span>
-              {created ? <audio controls preload="metadata" src={voicePreviewUrl(created.id)} /> : <p className="hint">—</p>}
+              <span>{created ? `${t("已生成")} · ${created.name}` : preview ? `${t("克隆试听")} · ${preview.voice.name}` : t("等待克隆试听")}</span>
+              {activeVoice ? <audio controls preload="metadata" src={voicePreviewUrl(activeVoice.id)} /> : <p className="hint">—</p>}
             </div>
           </div>
+          {preview && !created ? <p className="message notice">{t("试听不会创建正式音色，也不会进入音频历史。")}</p> : null}
           <label className="field">
             <span>{t("测试文本")}</span>
             <textarea rows={5} value={testText} onChange={(event) => setTestText(event.target.value)} />

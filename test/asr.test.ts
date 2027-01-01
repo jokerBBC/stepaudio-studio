@@ -2,7 +2,7 @@ import { createServer, type Server } from "node:http";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Studio } from "../src/core/studio.js";
 
 interface MockResponse {
@@ -122,6 +122,63 @@ describe("ASR SSE transcription", () => {
       bits: 16,
       channel: 1,
     });
+  });
+
+  it("does not save delta-only output when the final done event is missing", async () => {
+    const audioPath = path.join(root, "incomplete.mp3");
+    await writeFile(audioPath, Buffer.from("audio"));
+    responses.push({
+      status: 200,
+      contentType: "text/event-stream",
+      body: [
+        'data: {"type":"transcript.text.delta","delta":"仅增量"}',
+        "",
+        "data: [DONE]",
+        "",
+      ].join("\n"),
+    });
+    const studio = await createStudio();
+
+    await expect(studio.transcribeFile({ file_path: audioPath })).rejects.toMatchObject({
+      code: "UPSTREAM_INVALID_RESPONSE",
+      message: expect.stringContaining("未保存转写"),
+    });
+    expect(studio.listTranscripts()).toHaveLength(0);
+  });
+
+  it("does not save a done event that lacks final text", async () => {
+    const audioPath = path.join(root, "missing-text.mp3");
+    await writeFile(audioPath, Buffer.from("audio"));
+    responses.push({
+      status: 200,
+      contentType: "text/event-stream",
+      body: 'data: {"type":"transcript.text.done","segments":[]}\n\ndata: [DONE]\n\n',
+    });
+    const studio = await createStudio();
+
+    await expect(studio.transcribeFile({ file_path: audioPath })).rejects.toMatchObject({
+      code: "UPSTREAM_INVALID_RESPONSE",
+      message: expect.stringContaining("未保存转写"),
+    });
+    expect(studio.listTranscripts()).toHaveLength(0);
+  });
+
+  it("reports local transcript persistence failures as internal errors", async () => {
+    const audioPath = path.join(root, "persist-failure.mp3");
+    await writeFile(audioPath, Buffer.from("audio"));
+    responses.push({
+      status: 200,
+      contentType: "text/event-stream",
+      body: 'data: {"type":"transcript.text.done","text":"完整转写"}\n\ndata: [DONE]\n\n',
+    });
+    const studio = await createStudio();
+    vi.spyOn(studio.transcripts, "add").mockRejectedValueOnce(new Error("disk-full-secret"));
+
+    await expect(studio.transcribeFile({ file_path: audioPath })).rejects.toMatchObject({
+      code: "INTERNAL",
+      message: "转写已完成但本地记录保存失败；请不要盲目重试。",
+    });
+    expect(studio.listTranscripts()).toHaveLength(0);
   });
 
   it("maps SSE error events to a safe failure", async () => {
