@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Studio } from "../src/core/studio.js";
 import { StudioError, studioErrorPayload } from "../src/core/errors.js";
 import { normalizeBaseUrl } from "../src/core/fs-utils.js";
+import { listenOnAllowedPort } from "./helpers/http-server.js";
 
 interface CapturedRequest {
   method: string | undefined;
@@ -50,10 +51,7 @@ describe("M1 core", () => {
       });
       response.end(responseBody);
     });
-    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-    const address = server.address();
-    if (!address || typeof address === "string") throw new Error("Mock server did not bind");
-    baseUrl = `http://127.0.0.1:${address.port}/step_plan/v1`;
+    baseUrl = `http://127.0.0.1:${await listenOnAllowedPort(server)}/step_plan/v1`;
   });
 
   afterEach(async () => {
@@ -87,7 +85,7 @@ describe("M1 core", () => {
     expect(requests[0]?.body).toMatchObject({
       model: "stepaudio-3-tts",
       input: "欢迎来到 StepAudio 工作台。",
-      voice: "nuanxinlizi",
+      voice: "lively-girl",
       response_format: "mp3",
       sample_rate: 24000,
       speed: 1,
@@ -225,7 +223,7 @@ describe("M1 core", () => {
       { text: "你好", voice_label: "温柔" },
       { text: "你好", timestamp: true },
       { text: "你好", return_url: true },
-      { text: "你好", stream_format: "sse" },
+      { text: "你好", stream_format: "audio", stream_transport: "websocket" },
     ];
     for (const input of invalidInputs) {
       await expect(studio.synthesize(input)).rejects.toBeInstanceOf(StudioError);
@@ -307,7 +305,9 @@ describe("M1 core", () => {
 
   it("searches the built-in voice catalog", async () => {
     const studio = await createStudio();
-    expect(studio.listVoices({ query: "温暖" })).toHaveLength(1);
+    const warmVoices = studio.listVoices({ query: "温暖" });
+    expect(warmVoices.length).toBeGreaterThan(0);
+    expect(warmVoices.every((voice) => voice.tags.includes("warm"))).toBe(true);
     expect(studio.listVoices({ query: "不存在" })).toHaveLength(0);
   });
 

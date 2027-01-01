@@ -46,7 +46,7 @@ function errorResult(error: unknown) {
 
 export async function createStudioMcpServer(studio: Studio): Promise<StudioMcpServer> {
   const mcp = new McpServer(
-    { name: "stepaudio-studio", version: "0.3.5" },
+    { name: "stepaudio-studio", version: "0.4.1" },
     { maxToolInputElements: 10_000 },
   );
   const workbench = new WorkbenchManager(studio);
@@ -56,7 +56,7 @@ export async function createStudioMcpServer(studio: Studio): Promise<StudioMcpSe
     {
       title: "StepAudio 3 语音合成",
       description:
-        "使用 StepAudio 3 TTS 生成语音并原子保存为本地文件。默认复用 Step Code 登录态并走 Step Plan；不会返回 Base64。",
+        "使用 StepAudio 3 TTS 生成语音并原子保存为本地文件。支持 SSE/WebSocket 上游流式合成；默认复用 Step Code 登录态并走 Step Plan，不会返回 Base64。",
       inputSchema: ttsInputSchema,
       annotations: { readOnlyHint: false, openWorldHint: true },
     },
@@ -290,7 +290,7 @@ export async function createStudioMcpServer(studio: Studio): Promise<StudioMcpSe
     "voices_list",
     {
       title: "列出音色",
-      description: "搜索内置官方音色与本地自定义音色，标注来源、是否可用于 TTS 和试听可用性。",
+      description: "按当前账号区域搜索官方音色与本地自定义音色，返回场景、情绪、区域名称、官方 ID 与试听信息。",
       inputSchema: voicesQuerySchema,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
@@ -301,7 +301,7 @@ export async function createStudioMcpServer(studio: Studio): Promise<StudioMcpSe
           voices,
           count: voices.length,
           source: voices.some((voice) => voice.source !== "builtin") ? "mixed" : "builtin",
-          note: "结果可能包含内置官方音色与本地自定义音色；官方音色 ID 仍可通过 voice 参数直接使用。",
+          note: "官方音色按当前解析区域过滤；同一 ID 在不同区域可能使用不同展示名称。调用 TTS 请使用 id 或 upstreamId，不要使用展示名称。",
         });
       } catch (error) {
         return errorResult(error);

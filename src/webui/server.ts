@@ -102,8 +102,10 @@ export function createWorkbenchApp(options: {
       "Content-Security-Policy",
       "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
     );
-    if ((request.url.split("?")[0] ?? request.url).startsWith("/api/")) {
-      reply.header("Cache-Control", "no-store");
+    const pathname = request.url.split("?")[0] ?? request.url;
+    if (pathname.startsWith("/api/")) {
+      const cacheablePreview = pathname.endsWith("/official-preview") && (reply.statusCode === 200 || reply.statusCode === 206);
+      reply.header("Cache-Control", cacheablePreview ? "private, max-age=300" : "no-store");
     }
     return payload;
   });
@@ -148,6 +150,38 @@ export function createWorkbenchApp(options: {
   app.get("/api/voices", async (request) => {
     const query = request.query as { query?: unknown };
     return { voices: options.studio.listVoices({ ...(typeof query.query === "string" ? { query: query.query } : {}) }) };
+  });
+
+  app.get("/api/voices/:id/official-preview", async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const controller = new AbortController();
+    const abort = () => {
+      if (!controller.signal.aborted) controller.abort(new Error("client disconnected"));
+    };
+    const onClose = () => {
+      if (!reply.raw.writableEnded) abort();
+    };
+    request.raw.on("aborted", abort);
+    reply.raw.on("close", onClose);
+    let preview: { bytes: Buffer; mimeType: string };
+    try {
+      preview = await options.studio.officialVoicePreview(id, controller.signal);
+    } finally {
+      request.raw.off("aborted", abort);
+      reply.raw.off("close", onClose);
+    }
+    let range: Range | undefined;
+    try {
+      range = parseRange(request.headers.range, preview.bytes.length);
+    } catch {
+      return reply.code(416).header("Content-Range", `bytes */${preview.bytes.length}`).send();
+    }
+    reply.header("Accept-Ranges", "bytes");
+    reply.header("Content-Type", preview.mimeType);
+    reply.header("Content-Length", range ? range.end - range.start + 1 : preview.bytes.length);
+    if (range) reply.header("Content-Range", `bytes ${range.start}-${range.end}/${preview.bytes.length}`);
+    reply.code(range ? 206 : 200);
+    return reply.send(range ? preview.bytes.subarray(range.start, range.end + 1) : preview.bytes);
   });
 
   app.get("/api/voices/:id/preview", async (request, reply) => {
@@ -199,6 +233,74 @@ export function createWorkbenchApp(options: {
       artifacts: results.map((result) => result.artifact),
       warnings: [...new Set(results.flatMap((result) => result.warnings))],
     };
+  });
+
+  app.post("/api/tts/stream", async (request, reply) => {
+    const controller = new AbortController();
+    let closed = false;
+    let rejectPendingWrite: ((error: Error) => void) | undefined;
+    const abort = () => {
+      if (!controller.signal.aborted) controller.abort(new Error("client disconnected"));
+      rejectPendingWrite?.(new Error("stream closed"));
+    };
+    const onClose = () => {
+      if (!reply.raw.writableEnded) abort();
+    };
+    request.raw.on("aborted", abort);
+    reply.raw.on("close", onClose);
+    reply.hijack();
+    const write = async (event: Record<string, unknown>) => {
+      if (closed || reply.raw.destroyed) throw new Error("stream closed");
+      await new Promise<void>((resolve, reject) => {
+        rejectPendingWrite = reject;
+        reply.raw.write(`data: ${JSON.stringify(event)}\n\n`, (error) => {
+          if (rejectPendingWrite === reject) rejectPendingWrite = undefined;
+          if (error) reject(error);
+          else resolve();
+        });
+      });
+    };
+    try {
+      reply.raw.writeHead(200, {
+        "content-type": "text/event-stream; charset=utf-8",
+        "cache-control": "no-store",
+        connection: "keep-alive",
+        "x-accel-buffering": "no",
+        "x-content-type-options": "nosniff",
+        "x-frame-options": "DENY",
+        "referrer-policy": "no-referrer",
+        "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+      });
+      const results = await options.studio.synthesize(request.body, controller.signal, {
+        onAudio: async (chunk, candidateIndex, sequence) => {
+          await write({
+            type: "audio",
+            candidate_index: candidateIndex,
+            sequence,
+            audio: Buffer.from(chunk).toString("base64"),
+          });
+        },
+        onSubtitle: async (subtitle, candidateIndex) => {
+          await write({ type: "subtitle", candidate_index: candidateIndex, subtitle });
+        },
+      });
+      const artifacts = results.map((result) => result.artifact);
+      const warnings = [...new Set(results.flatMap((result) => result.warnings))];
+      await write({ type: "complete", artifacts, warnings });
+    } catch (error) {
+      if (!closed && !reply.raw.destroyed) {
+        await write({ type: "error", error: studioErrorPayload(asStudioError(error)) }).catch(() => undefined);
+      }
+    } finally {
+      closed = true;
+      controller.abort();
+      rejectPendingWrite?.(new Error("stream closed"));
+      rejectPendingWrite = undefined;
+      request.raw.removeListener("aborted", abort);
+      reply.raw.removeListener("close", onClose);
+      if (!reply.raw.destroyed) reply.raw.end();
+    }
+    return reply;
   });
 
   app.post("/api/gen", async (request) => {

@@ -10,6 +10,7 @@ export const TEXT_NORMALIZATIONS = ["standard", "enhanced"] as const;
 export type ResponseFormat = (typeof RESPONSE_FORMATS)[number];
 export type SampleRate = (typeof SAMPLE_RATES)[number];
 export type TextNormalization = (typeof TEXT_NORMALIZATIONS)[number];
+export type TtsStreamTransport = "sse" | "websocket";
 export type AuthMode = "host_login" | "independent_api";
 export type Route = "step_plan" | "pay_as_you_go";
 export type Region = "auto" | "domestic" | "overseas";
@@ -19,6 +20,19 @@ export type AudioModel = typeof TTS_MODEL | typeof GEN_MODEL | typeof MUSIC_MODE
 export type MusicStatus = "PENDING" | "RUNNING" | "SUCCESS" | "FAILED" | "UNKNOWN";
 export type AsrModel = (typeof ASR_MODELS)[number];
 export type VoiceSource = "builtin" | "designed" | "cloned";
+export type VoiceGroup =
+  | "assistant"
+  | "customer-service"
+  | "marketing"
+  | "audiobook"
+  | "companionship"
+  | "video"
+  | "education"
+  | "narration"
+  | "conversation"
+  | "documentary"
+  | "podcast";
+export type VoiceMood = "clear" | "friendly" | "lively" | "expressive" | "warm" | "patient" | "professional" | "natural" | "calm";
 
 export interface StudioConfig {
   authMode: AuthMode;
@@ -42,13 +56,19 @@ export interface Voice {
   id: string;
   upstreamId?: string;
   name: string;
+  nameEn?: string;
   description: string;
+  descriptionEn?: string;
   languages: string[];
   tags: string[];
+  groups?: VoiceGroup[];
   sampleText: string;
   source: VoiceSource;
   usableForTts?: boolean;
   previewAvailable?: boolean;
+  previewUrl?: string;
+  region?: ResolvedRegion;
+  models?: string[];
 }
 
 export interface CustomVoiceRecord {
@@ -77,9 +97,23 @@ export interface TtsInput {
   returnUrl: boolean;
   timestamp: boolean;
   streamFormat: "audio" | "sse";
+  streamTransport?: TtsStreamTransport;
   candidateCount: 1 | 2 | 3;
   outputPath?: string;
   confirmPaidApi: boolean;
+}
+
+export interface TtsSubtitleItem {
+  text: string;
+  startTime: number;
+  endTime: number;
+}
+
+export interface TtsSubtitle {
+  requestId: string;
+  text: string;
+  items: TtsSubtitleItem[];
+  timestamp?: number;
 }
 
 export interface GenRole {

@@ -2,23 +2,8 @@ import { useState } from "react";
 import type { ArtifactMetadata, Voice } from "../../../src/shared/types";
 import { audioUrl, downloadUrl } from "../api";
 import { usePreferences } from "../preferences";
-
-export function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-export function formatDuration(seconds: number): string {
-  if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
-  const total = Math.round(seconds);
-  const minutes = Math.floor(total / 60);
-  return `${minutes}:${String(total % 60).padStart(2, "0")}`;
-}
-
-export function formatDate(value: string, locale: "zh" | "en" = "zh"): string {
-  return new Date(value).toLocaleString(locale === "zh" ? "zh-CN" : "en-US", { hour12: false });
-}
+import { formatBytes, formatDate, formatDuration } from "../i18n";
+import { voiceName } from "../voice-display";
 
 export function ArtifactPlayer({
   artifact,
@@ -33,10 +18,11 @@ export function ArtifactPlayer({
   const [duration, setDuration] = useState<number | null>(null);
   const [expanded, setExpanded] = useState(false);
   const kind = artifact.kind ?? "tts";
-  const voiceName =
-    artifact.voiceName ?? voices.find((voice) => (voice.upstreamId ?? voice.id) === artifact.voice)?.name ?? artifact.voice;
+  const matchedVoice = voices.find((voice) => (voice.upstreamId ?? voice.id) === artifact.voice);
+  const displayVoiceName =
+    artifact.voiceName ?? (matchedVoice ? voiceName(matchedVoice, locale) : undefined) ?? artifact.voice;
   const displayTitle =
-    artifact.title ?? (kind === "gen" ? t("场景音频") : kind === "music" ? t("音乐作品") : voiceName);
+    artifact.title ?? (kind === "gen" ? t("场景音频") : kind === "music" ? t("音乐作品") : displayVoiceName);
   const text = artifact.text?.trim();
   const collapsible = Boolean(text && text.length > 90);
 
@@ -47,10 +33,10 @@ export function ArtifactPlayer({
           <strong title={artifact.voice}>{displayTitle}</strong>
           <span className="artifact-format">{artifact.request.responseFormat.toUpperCase()}</span>
           {kind !== "tts" ? <span className="artifact-kind">{kind.toUpperCase()}</span> : null}
-          {duration !== null ? <span className="duration-badge">{formatDuration(duration)}</span> : null}
+          {duration !== null ? <span className="duration-badge">{formatDuration(locale, duration)}</span> : null}
         </div>
         <span>
-          {formatDate(artifact.createdAt, locale)} · {formatBytes(artifact.bytes)}
+          {formatDate(locale, artifact.createdAt)} · {formatBytes(locale, artifact.bytes)}
         </span>
       </div>
 
@@ -73,7 +59,7 @@ export function ArtifactPlayer({
         src={audioUrl(artifact.id)}
         onLoadedMetadata={(event) => setDuration(event.currentTarget.duration)}
       >
-        你的浏览器不支持音频播放。
+        {t("你的浏览器不支持音频播放。")}
       </audio>
       <div className="artifact-actions">
         <a className="button secondary" href={downloadUrl(artifact.id)} download>

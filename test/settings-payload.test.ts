@@ -5,7 +5,7 @@ import { buildSettingsPayload, effectiveSettingsRegion, preservesConfiguredBaseU
 describe("WebUI settings payload", () => {
   it("preserves independent API mode and a custom Base URL", () => {
     const config: PublicConfig = {
-      version: "0.3.5",
+      version: "0.4.1",
       credentialStored: true,
       authMode: "independent_api",
       route: "pay_as_you_go",

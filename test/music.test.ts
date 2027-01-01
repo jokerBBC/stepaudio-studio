@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Studio } from "../src/core/studio.js";
+import { listenOnAllowedPort } from "./helpers/http-server.js";
 
 interface MockResponse {
   status: number;
@@ -37,10 +38,7 @@ describe("Music async tasks", () => {
       response.writeHead(next.status, { "content-type": "application/json", ...(next.headers ?? {}) });
       response.end(JSON.stringify(next.body));
     });
-    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-    const address = server.address();
-    if (!address || typeof address === "string") throw new Error("Mock server did not bind");
-    baseUrl = `http://127.0.0.1:${address.port}/step_plan/v1`;
+    baseUrl = `http://127.0.0.1:${await listenOnAllowedPort(server)}/step_plan/v1`;
   });
 
   afterEach(async () => {

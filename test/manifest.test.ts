@@ -33,6 +33,15 @@ describe("plugin manifest and resources", () => {
     expect(target.startsWith(path.resolve(root))).toBe(true);
   });
 
+  it("keeps package and manifest versions aligned", async () => {
+    const packageJson = JSON.parse(await readFile(path.join(root, "package.json"), "utf8")) as { version: string };
+    const lock = JSON.parse(await readFile(path.join(root, "package-lock.json"), "utf8")) as { version: string; packages?: Record<string, { version?: string }> };
+    const manifest = JSON.parse(await readFile(path.join(root, "step.plugin.json"), "utf8")) as { version: string };
+    expect(packageJson.version).toBe(manifest.version);
+    expect(lock.version).toBe(manifest.version);
+    expect(lock.packages?.[""]?.version).toBe(manifest.version);
+  });
+
   it("contains a discoverable Skill with matching frontmatter", async () => {
     const skillPath = path.join(root, "skills", "stepaudio-studio", "SKILL.md");
     const content = await readFile(skillPath, "utf8");
@@ -67,12 +76,30 @@ describe("plugin manifest and resources", () => {
   });
 
   it("ships a nonempty built-in voice fallback catalog", async () => {
-    const voices = JSON.parse(await readFile(path.join(root, "data", "voices.json"), "utf8")) as {
-      id: string;
-      name: string;
-    }[];
-    expect(voices.length).toBeGreaterThan(0);
-    expect(new Set(voices.map((voice) => voice.id)).size).toBe(voices.length);
-    expect(voices.every((voice) => voice.id && voice.name)).toBe(true);
+    const catalog = JSON.parse(await readFile(path.join(root, "data", "voices.json"), "utf8")) as {
+      voices: {
+        id: string;
+        regions: {
+          domestic: { name: string; sampleText: string; previewUrl?: string };
+          overseas?: { name: string; sampleText: string; previewUrl?: string };
+        };
+      }[];
+    };
+    expect(catalog.voices.length).toBeGreaterThan(0);
+    expect(new Set(catalog.voices.map((voice) => voice.id)).size).toBe(catalog.voices.length);
+    expect(catalog.voices.every((voice) => voice.id && voice.regions.domestic.name)).toBe(true);
+    expect(catalog.voices.filter((voice) => voice.regions.overseas)).toHaveLength(7);
+    for (const voice of catalog.voices) {
+      for (const region of [voice.regions.domestic, voice.regions.overseas]) {
+        if (!region) continue;
+        expect(region.sampleText.trim()).not.toBe("");
+        expect(region.sampleText).not.toContain("Sample 1");
+        if (region.previewUrl) {
+          const url = new URL(region.previewUrl);
+          expect(url.protocol).toBe("https:");
+          expect(["static-openapi.stepfun.com", "static-openapi.stepfun.ai", "platform.stepfun.com", "platform.stepfun.ai"]).toContain(url.hostname);
+        }
+      }
+    }
   });
 });

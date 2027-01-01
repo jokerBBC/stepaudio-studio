@@ -3,15 +3,15 @@ import { findModelOption, PRICING_VERIFIED_AT, type ModelOption } from "../model
 import { usePreferences } from "../preferences";
 
 function ModelTooltip({ option }: { option: ModelOption }) {
-  const { t } = usePreferences();
+  const { locale, t } = usePreferences();
   return (
     <span className="model-tooltip" role="tooltip">
       <code>{option.id}</code>
-      {option.description ? <span className="model-tooltip-description">{option.description}</span> : null}
-      <span><b>{t("国内")}</b>{option.pricing.domestic}</span>
-      <span><b>{t("海外")}</b>{option.pricing.overseas}</span>
-      {option.pricing.note ? <span className="model-tooltip-note">{option.pricing.note}</span> : null}
-      <small>{t(`价格核对：${PRICING_VERIFIED_AT}，以控制台为准`)}</small>
+      {option.description ? <span className="model-tooltip-description">{option.description[locale]}</span> : null}
+      <span><b>{t("国内")}</b>{option.pricing.domestic[locale]}</span>
+      <span><b>{t("海外")}</b>{option.pricing.overseas[locale]}</span>
+      {option.pricing.note ? <span className="model-tooltip-note">{option.pricing.note[locale]}</span> : null}
+      <small>{t("价格核对：{date}，以控制台为准", { date: PRICING_VERIFIED_AT })}</small>
     </span>
   );
 }

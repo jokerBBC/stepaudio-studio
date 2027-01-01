@@ -21,7 +21,7 @@ export function SettingsPage({
   voices: Voice[];
   onSaved: () => Promise<void>;
 }) {
-  const { t } = usePreferences();
+  const { locale, t, translateText } = usePreferences();
   const [route, setRoute] = useState(config.route);
   const [region, setRegion] = useState(config.region);
   const [outputDir, setOutputDir] = useState(config.outputDir);
@@ -69,9 +69,9 @@ export function SettingsPage({
         responseFormat,
         sampleRate,
       }));
-      setNotice(t(config.authMode === "host_login"
+      setNotice(config.authMode === "host_login"
         ? "设置已保存，登录凭据继续复用 Step Code 登录态。"
-        : "设置已保存，独立 API 认证配置已保留。"));
+        : "设置已保存，独立 API 认证配置已保留。");
       await onSaved();
     } catch (caught) {
       setError(caught);
@@ -145,8 +145,8 @@ export function SettingsPage({
               <label className="field">
                 <span>{t("默认音色")}</span>
                 <select value={voice} onChange={(event) => setVoice(event.target.value)}>
-                  {speechVoices.map((item) => <option key={item.id} value={item.upstreamId ?? item.id}>{item.name}（{item.upstreamId ?? item.id}）</option>)}
-                  {!knownVoice ? <option value={voice}>{voice}（自定义）</option> : null}
+                  {speechVoices.map((item) => <option key={item.id} value={item.upstreamId ?? item.id}>{locale === "zh" ? item.name : (item.nameEn ?? item.name)}（{item.upstreamId ?? item.id}）</option>)}
+                  {!knownVoice ? <option value={voice}>{voice}（{t("自定义")}）</option> : null}
                 </select>
               </label>
               <label className="field">
@@ -170,7 +170,7 @@ export function SettingsPage({
           </div>
 
           <ErrorMessage error={error} fallback="保存失败。" />
-          {notice ? <p className="message notice">{notice}</p> : null}
+          {notice ? <p className="message notice">{translateText(notice)}</p> : null}
           <button className="button primary" type="submit">{busy ? t("正在保存…") : t("保存设置")}</button>
         </fieldset>
       </form>

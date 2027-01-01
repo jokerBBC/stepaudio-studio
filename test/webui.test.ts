@@ -159,6 +159,53 @@ describe("WebUI security and API", () => {
     expect(preview.rawPayload).toEqual(audioBytes.subarray(1, 5));
   });
 
+  it("proxies official voice samples without requiring generation", async () => {
+    cookie = await exchangeTicket();
+    const preview = await controls.app.inject({
+      method: "GET",
+      url: "/api/voices/qingshunvsheng/official-preview",
+      headers: { host, cookie },
+    });
+    expect(preview.statusCode).toBe(200);
+    expect(preview.headers["content-type"]).toBe("audio/mpeg");
+    expect(preview.headers["x-request-id"]).toBeUndefined();
+    expect(preview.rawPayload).toEqual(audioBytes);
+  });
+
+  it("serves official voice sample ranges with private caching", async () => {
+    cookie = await exchangeTicket();
+    const preview = await controls.app.inject({
+      method: "GET",
+      url: "/api/voices/qingshunvsheng/official-preview",
+      headers: { host, cookie, range: "bytes=2-6" },
+    });
+    expect(preview.statusCode).toBe(206);
+    expect(preview.headers["content-type"]).toBe("audio/mpeg");
+    expect(preview.headers["accept-ranges"]).toBe("bytes");
+    expect(preview.headers["content-range"]).toBe(`bytes 2-6/${audioBytes.length}`);
+    expect(preview.headers["cache-control"]).toBe("private, max-age=300");
+    expect(preview.rawPayload).toEqual(audioBytes.subarray(2, 7));
+  });
+
+  it("does not cache official sample range errors or missing samples", async () => {
+    cookie = await exchangeTicket();
+    const invalidRange = await controls.app.inject({
+      method: "GET",
+      url: "/api/voices/qingshunvsheng/official-preview",
+      headers: { host, cookie, range: "bytes=999-1000" },
+    });
+    expect(invalidRange.statusCode).toBe(416);
+    expect(invalidRange.headers["cache-control"]).toBe("no-store");
+
+    const missing = await controls.app.inject({
+      method: "GET",
+      url: "/api/voices/not-a-voice/official-preview",
+      headers: { host, cookie },
+    });
+    expect(missing.statusCode).toBe(404);
+    expect(missing.headers["cache-control"]).toBe("no-store");
+  });
+
   it("generates TTS through the authenticated API and serves Range requests", async () => {
     cookie = await exchangeTicket();
     const generated = await controls.app.inject({
@@ -205,6 +252,37 @@ describe("WebUI security and API", () => {
     });
     expect(response.statusCode).toBe(200);
     expect(response.json().artifact).toMatchObject({ kind: "gen", model: "stepaudio-3-gen" });
+  });
+
+  it("streams TTS audio events through the authenticated loopback endpoint", async () => {
+    cookie = await exchangeTicket();
+    const generated = await controls.app.inject({
+      method: "POST",
+      url: "/api/tts",
+      headers: { host, origin, cookie },
+      payload: { text: "流式端点测试" },
+    });
+    const artifact = generated.json().artifacts[0];
+    const chunk = Buffer.from("streamed-webui-audio");
+    vi.spyOn(studio, "synthesize").mockImplementation(async (_input, _signal, stream) => {
+      await stream?.onAudio?.(chunk, 0, 1);
+      return [{ artifact, warnings: [] }];
+    });
+
+    const response = await controls.app.inject({
+      method: "POST",
+      url: "/api/tts/stream",
+      headers: { host, origin, cookie },
+      payload: { text: "流式端点测试", stream_format: "sse", stream_transport: "websocket" },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.headers["content-type"]).toContain("text/event-stream");
+    expect(response.headers["content-security-policy"]).toContain("default-src 'self'");
+    expect(response.body).toContain('"type":"audio"');
+    expect(response.body).toContain(chunk.toString("base64"));
+    expect(response.body).toContain('"type":"complete"');
+    expect(response.body).not.toContain("webui-host-secret");
   });
 
   it("uses the same host credential for overseas pay-as-you-go without storing a key", async () => {

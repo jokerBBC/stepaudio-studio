@@ -8,7 +8,10 @@ StepAudio Studio 是一个可导入 Step Code 桌面端的独立插件。M3 提�
 
 - 无头 MCP 工具：TTS、Gen、Music 提交/查询、ASR、音色设计/克隆、音色目录和工作台管理。
 - 本地 WebUI：语音合成、场景音频、音乐创作、语音识别、音色库、声音设计、声音克隆、播放下载、历史与设置。
+- TTS 支持上游 SSE / WebSocket 流式合成，WebUI 可在音频到达时增量播放，并在完成后原子保存完整文件。
 - 暖色主题、中英双语、历史分类筛选、歌词结构标签快捷插入。
+- 类型安全中英文词典、动态参数/日期/时长/字节格式化与结构化错误翻译，切换语言无需刷新。
+- 默认音色库按账号区域过滤：国内 73 个、国际 7 个官方音色；支持场景/情绪下拉筛选、收藏筛选和免生成官方试听，缺失试听可使用本地默认试听缓存。
 - 生成页展示当前模型，悬停查看国内/海外价格；ASR 支持 Max 与标准模型切换。
 - 默认复用 Step Code 登录态并自动识别账号区域；同一账号的 Step Plan 与按量付费复用该区域 Key，但必须显式切换渠道。
 - 音频原子写入、元数据 sidecar、音乐任务持久化、转写记录、路径包含关系校验和密钥不回传。
@@ -35,7 +38,7 @@ npm run package
 npm run verify:package
 ```
 
-`npm run package` 会在 `releases/` 目录生成 `stepaudio-studio-0.3.5.zip`。ZIP 只包含运行所需文件，不包含源码、测试、`node_modules`、`.env`、缓存、凭据或生成音频。
+`npm run package` 会在 `releases/` 目录生成 `stepaudio-studio-0.4.1.zip`。ZIP 只包含运行所需文件，不包含源码、测试、`node_modules`、`.env`、缓存、凭据或生成音频。
 
 打包脚本使用 Python 3 标准库；插件运行本身不需要 Python。
 `verify:package` 会把 ZIP 解压到干净临时目录，并在没有 `node_modules` 的发布产物上重新运行 MCP 与 WebUI 冒烟测试。
@@ -49,7 +52,7 @@ GitHub Actions 会在 Ubuntu 和 Windows 上使用 Node.js 20 和 26 自动运�
 ## 本地导入 Step Code
 
 1. 打开 Step Code 桌面端 →「插件」→「新建/导入插件」。
-2. 选择 `releases/stepaudio-studio-0.3.5.zip`，确认来源和权限。
+2. 选择 `releases/stepaudio-studio-0.4.1.zip`，确认来源和权限。
 3. 重启 Step Code，使 MCP 服务重新加载。
 4. 在 `/mcp` 中确认 `stepaudio-studio` 已连接。
 5. 新建对话，选择 `stepaudio-studio` Skill。
@@ -112,10 +115,13 @@ Playground 活动额度不必然等于 API 免费额度；实际费用以账户�
 - `speed`：0.5–2.0；`volume`：0.1–2.0。
 - `sample_rate`：8000 / 16000 / 22050 / 24000 / 48000。
 - `candidate_count`：默认 1，可显式选择 3。
+- `stream_format`：默认 `audio`；设为 `sse` 时启用上游流式合成。
+- `stream_transport`：流式传输方式，可选 `sse` / `websocket`，API 默认 `sse`，WebUI 默认 `websocket`。
+- `timestamp`：仅与 `stream_format=sse` 组合使用，返回词级字幕事件。
 - `output_path`：相对 `<outputDir>/tts`，必须位于输出目录内。
 - `confirm_paid_api`：按量付费时必须为 `true`。
 
-M3 暂不支持 TTS 的 `return_url=true`、`timestamp=true` 和 `stream_format=sse`。
+流式请求仍会原子保存完整音频；MCP 只返回文件元数据，不返回 Base64。WebUI 使用本机 SSE 端点转发音频分片并增量播放。WebSocket 的普通格式为独立完整分片，通常延迟更低；SSE 压缩格式依赖浏览器解码能力，可能缓冲到结束并回退到完整音频播放器。`return_url=true` 暂不支持。
 
 ### `gen_generate_audio`
 
@@ -226,7 +232,7 @@ node scripts/import-previews.mjs "/path/to/preview-audio"
 
 ## 验证边界
 
-本地自动化覆盖参数校验、Mock 契约、原子落盘、MCP 握手、宿主环境变量注入、未登录路径、Music 任务恢复与 `FAILED` 终态、ASR SSE、音色克隆试听/创建、音色设计试听、WebUI 票据/Cookie/Host/Origin/Range、独立产物启动，以及 Edge 无头浏览器九页截图检查。未覆盖：
+本地自动化覆盖参数校验、Mock 契约、原子落盘、TTS 上游 SSE/WebSocket 与浏览器增量播放、MCP 握手、宿主环境变量注入、未登录路径、Music 任务恢复与 `FAILED` 终态、ASR SSE、音色克隆试听/创建、音色设计试听、WebUI 票据/Cookie/Host/Origin/Range、独立产物启动，以及 Edge 无头浏览器九页截图检查。未覆盖：
 
 - 真实 Step Code 桌面端导入与宿主注入实机验收。
 - 真实 Step Plan 或按量付费 API 调用及账单核对。

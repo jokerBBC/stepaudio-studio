@@ -7,11 +7,12 @@ import {
   queryMusic,
   submitMusic,
 } from "../api";
-import { ArtifactPlayer, formatDate } from "../components/ArtifactPlayer";
+import { ArtifactPlayer } from "../components/ArtifactPlayer";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { ModelPicker } from "../components/ModelPicker";
 import { MUSIC_MODEL_OPTIONS } from "../models";
 import { usePreferences } from "../preferences";
+import { formatDate } from "../i18n";
 
 function JobStatus({ status }: { status: PublicMusicJob["status"] }) {
   return <span className={`job-status ${status.toLowerCase()}`}>{status}</span>;
@@ -26,8 +27,10 @@ export function MusicPage({
   artifacts: ArtifactMetadata[];
   onGenerated: (artifacts: ArtifactMetadata[]) => void;
 }) {
-  const { locale, t } = usePreferences();
-  const [caption, setCaption] = useState("温暖的原声民谣，木吉他与轻手鼓，女声，治愈系");
+  const { locale, t, translateText } = usePreferences();
+  const [caption, setCaption] = useState(locale === "zh"
+    ? "温暖的原声民谣，木吉他与轻手鼓，女声，治愈系"
+    : "Warm acoustic folk, acoustic guitar and soft hand drums, female vocals, healing mood");
   const [lyrics, setLyrics] = useState("");
   const [title, setTitle] = useState("");
   const [instrumental, setInstrumental] = useState(false);
@@ -206,9 +209,9 @@ export function MusicPage({
               <>
                 <label className="field">
                   <span>{t("歌词（可选，留空由模型写词）")}</span>
-                  <textarea ref={lyricsRef} rows={8} value={lyrics} onChange={(event) => setLyrics(event.target.value)} placeholder={"[Verse]\n晚风轻轻吹\n\n[Chorus]\n把今天唱成歌"} />
+                  <textarea ref={lyricsRef} rows={8} value={lyrics} onChange={(event) => setLyrics(event.target.value)} placeholder={locale === "zh" ? "[Verse]\n晚风轻轻吹\n\n[Chorus]\n把今天唱成歌" : "[Verse]\nThe evening breeze blows gently\n\n[Chorus]\nTurn today into a song"} />
                 </label>
-                <div className="lyric-tags" aria-label="Song structure">
+                <div className="lyric-tags" aria-label={t("歌曲结构")}>
                   {["Verse", "Chorus", "Instrumental", "Intro", "Outro", "Pre-Chorus", "Bridge", "Hook", "Drop"].map((tag) => (
                     <button key={tag} type="button" onClick={() => insertLyricTag(tag)}>{tag}</button>
                   ))}
@@ -239,8 +242,8 @@ export function MusicPage({
             </details>
 
             {paid ? <label className="check-field paid-confirm"><input type="checkbox" checked={confirmPaid} onChange={(event) => setConfirmPaid(event.target.checked)} />{t("我确认当前为按量付费渠道，本次音乐任务可能产生真实费用。")}</label> : null}
-            <ErrorMessage error={error} fallback={t("音乐操作失败。")} />
-            {notice ? <p className="message notice">{notice}</p> : null}
+            <ErrorMessage error={error} fallback="音乐操作失败。" />
+            {notice ? <p className="message notice">{translateText(notice)}</p> : null}
             <div className="submit-row">
               <button className="button primary" type="submit" disabled={busy || !auth.configured}>{busy ? t("正在提交…") : t("提交音乐任务")}</button>
               <ModelPicker options={MUSIC_MODEL_OPTIONS} value="stepaudio-3-music" disabled={busy || !auth.configured} />
@@ -254,14 +257,14 @@ export function MusicPage({
             <div className="active-job">
               <h3>{activeJob.title || activeJob.caption}</h3>
               {activeJob.taskId ? <p className="muted">task_id：<code>{activeJob.taskId}</code></p> : null}
-              {activeJob.status === "UNKNOWN" ? <p className="message warning">{activeJob.error ?? t("提交结果不明，请不要重复提交。")}</p> : null}
-              <p className="muted">{t("提交于")} {formatDate(activeJob.createdAt, locale)}</p>
+              {activeJob.status === "UNKNOWN" ? <p className="message warning">{activeJob.error ? translateText(activeJob.error) : t("提交结果不明，请不要重复提交。")}</p> : null}
+              <p className="muted">{t("提交于")} {formatDate(locale, activeJob.createdAt)}</p>
               {(activeJob.status === "PENDING" || activeJob.status === "RUNNING") ? <p className="hint">{t("每 5 秒自动查询；取消本地等待不保证上游不计费。")}</p> : null}
-              {activeJob.failureStage ? <p className="message error">失败阶段：{activeJob.failureStage}</p> : null}
+              {activeJob.failureStage ? <p className="message error">{t("失败阶段：{stage}", { stage: activeJob.failureStage })}</p> : null}
               <button type="button" className="button secondary" disabled={busy || pollingStopped || activeJob.status === "FAILED" || activeJob.status === "UNKNOWN"} onClick={() => void queryNow()}>{t("立即查询")}</button>
               {activeJob.artifactId ? (() => {
                 const artifact = artifacts.find((item) => item.id === activeJob.artifactId);
-                return artifact ? <ArtifactPlayer artifact={artifact} /> : <p className="hint">音频已保存，正在刷新历史。</p>;
+                return artifact ? <ArtifactPlayer artifact={artifact} /> : <p className="hint">{t("音频已保存，正在刷新历史。")}</p>;
               })() : null}
             </div>
           ) : <div className="empty-state"><div className="empty-icon">♫</div><h3>{t("尚未提交音乐任务")}</h3><p>{t("完整歌曲通常需要数十秒到数分钟。")}</p></div>}
@@ -270,7 +273,7 @@ export function MusicPage({
             <h3>{t("任务历史")}</h3>
             {jobs.length ? jobs.map((job) => (
               <button key={job.id} type="button" className="job-row" onClick={() => { setActiveJob(job); setPollingStopped(false); }}>
-                <div><strong>{job.title || job.caption}</strong><small>{formatDate(job.createdAt, locale)}</small></div>
+                <div><strong>{job.title || job.caption}</strong><small>{formatDate(locale, job.createdAt)}</small></div>
                 <JobStatus status={job.status} />
               </button>
             )) : <p className="hint">{t("暂无任务。")}</p>}

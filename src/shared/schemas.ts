@@ -48,6 +48,7 @@ export const ttsInputSchema = z
     return_url: z.boolean().default(false),
     timestamp: z.boolean().default(false),
     stream_format: z.enum(["audio", "sse"]).default("audio"),
+    stream_transport: z.enum(["sse", "websocket"]).default("sse"),
     candidate_count: z.union([z.literal(1), z.literal(2), z.literal(3)]).default(1),
     output_path: z.string().min(1).max(4096).optional(),
     confirm_paid_api: z.boolean().default(false),
@@ -59,6 +60,13 @@ export const ttsInputSchema = z
         code: "custom",
         path: ["timestamp"],
         message: "timestamp=true 时必须同时开启 return_url=true 或 stream_format=sse",
+      });
+    }
+    if (value.stream_format !== "sse" && value.stream_transport !== "sse") {
+      ctx.addIssue({
+        code: "custom",
+        path: ["stream_transport"],
+        message: "stream_transport 仅在 stream_format=sse 时使用",
       });
     }
   });
