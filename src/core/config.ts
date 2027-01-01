@@ -138,7 +138,7 @@ export class ConfigStore {
 
   async publicConfig(credentialStored: boolean): Promise<PublicConfig> {
     const config = this.get();
-    return { ...config, version: "0.3.4", credentialStored };
+    return { ...config, version: "0.3.5", credentialStored };
   }
 }
 

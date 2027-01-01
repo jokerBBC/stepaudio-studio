@@ -46,7 +46,7 @@ function errorResult(error: unknown) {
 
 export async function createStudioMcpServer(studio: Studio): Promise<StudioMcpServer> {
   const mcp = new McpServer(
-    { name: "stepaudio-studio", version: "0.3.3" },
+    { name: "stepaudio-studio", version: "0.3.5" },
     { maxToolInputElements: 10_000 },
   );
   const workbench = new WorkbenchManager(studio);

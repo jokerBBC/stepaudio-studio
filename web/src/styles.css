@@ -123,6 +123,32 @@ select { cursor: pointer; }
 .button.primary { color: white; border-color: transparent; background: linear-gradient(135deg, var(--accent), #6b5ce7); box-shadow: 0 9px 24px rgba(103, 88, 224, 0.24); }
 .button.secondary { color: #cfd7e5; background: rgba(255, 255, 255, 0.035); }
 .button.danger { color: var(--danger); border-color: rgba(255, 125, 134, 0.22); background: rgba(255, 125, 134, 0.06); }
+.submit-row { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.model-picker { position: relative; flex: 0 0 auto; }
+.model-picker-trigger { position: relative; min-width: 220px; border: 1px solid var(--border); border-radius: 10px; background: rgba(255, 255, 255, 0.035); color: var(--text); padding: 8px 12px; display: inline-flex; align-items: center; justify-content: space-between; gap: 14px; cursor: pointer; text-align: left; transition: 150ms ease; }
+.model-picker-trigger:hover:not(:disabled), .model-picker-trigger[aria-expanded="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.model-picker-trigger:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(139, 124, 255, 0.13); }
+.model-picker-trigger:disabled { opacity: 0.5; cursor: not-allowed; }
+.model-picker-copy { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
+.model-picker-copy small { color: var(--faint); font-size: 9px; letter-spacing: 0.08em; text-transform: uppercase; }
+.model-picker-copy strong { font-size: 11px; line-height: 1.35; white-space: nowrap; }
+.model-picker-caret { color: var(--muted); font-size: 10px; }
+.model-tooltip { position: absolute; bottom: calc(100% + 10px); right: 0; width: min(360px, 80vw); padding: 12px; border: 1px solid var(--border); border-radius: 11px; background: var(--panel-strong); box-shadow: 0 18px 50px rgba(0, 0, 0, 0.32); display: flex; flex-direction: column; gap: 6px; opacity: 0; visibility: hidden; transform: translateY(4px); transition: 150ms ease; pointer-events: none; z-index: 50; text-align: left; white-space: normal; }
+.model-picker-trigger:hover:not(:disabled) .model-tooltip, .model-picker-trigger:focus-visible .model-tooltip, .model-option:hover .model-tooltip, .model-option:focus-visible .model-tooltip { opacity: 1; visibility: visible; transform: translateY(0); }
+.model-tooltip code { color: var(--accent-strong); font-size: 10px; }
+.model-tooltip span { display: block; color: var(--muted); font-size: 10px; line-height: 1.55; }
+.model-tooltip b { display: inline-block; min-width: 34px; margin-right: 8px; color: var(--text); }
+.model-tooltip .model-tooltip-description { color: #c7d0df; }
+.model-tooltip .model-tooltip-note { color: var(--faint); }
+.model-tooltip small { color: var(--faint); font-size: 9px; line-height: 1.5; }
+.model-menu { position: absolute; bottom: calc(100% + 8px); right: 0; width: 270px; max-width: 80vw; padding: 6px; border: 1px solid var(--border); border-radius: 12px; background: var(--panel-strong); box-shadow: 0 18px 50px rgba(0, 0, 0, 0.32); z-index: 40; }
+.model-option { position: relative; width: 100%; border: 0; background: transparent; color: var(--text); border-radius: 8px; padding: 10px; display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer; text-align: left; }
+.model-option:hover, .model-option:focus-visible, .model-option[aria-selected="true"] { background: var(--accent-soft); outline: none; }
+.model-option-copy { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.model-option-copy strong { font-size: 11px; }
+.model-option-copy small { color: var(--faint); font-size: 9px; }
+.model-option-check { color: var(--accent-strong); font-size: 11px; }
+.model-option .model-tooltip { right: calc(100% + 10px); bottom: 0; }
 .message { border-radius: 10px; padding: 11px 13px; font-size: 12px; line-height: 1.6; margin: 12px 0; }
 .message.error { color: #ffb3b9; background: rgba(255, 125, 134, 0.08); border: 1px solid rgba(255, 125, 134, 0.2); }
 .message.notice { color: #b9d9ff; background: rgba(94, 160, 255, 0.08); border: 1px solid rgba(94, 160, 255, 0.18); }

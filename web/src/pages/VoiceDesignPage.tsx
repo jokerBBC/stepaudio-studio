@@ -2,6 +2,8 @@ import { useState, type FormEvent } from "react";
 import type { AuthSnapshot, CustomVoiceRecord } from "../../../src/shared/types";
 import { designVoicePreview, voicePreviewUrl } from "../api";
 import { ErrorMessage } from "../components/ErrorMessage";
+import { ModelPicker } from "../components/ModelPicker";
+import { GEN_MODEL_OPTIONS, TTS_MODEL_OPTIONS } from "../models";
 import { usePreferences } from "../preferences";
 
 const inspirations = [
@@ -32,6 +34,9 @@ export function VoiceDesignPage({ auth, onChanged }: { auth: AuthSnapshot; onCha
   const [error, setError] = useState<unknown>(null);
   const [result, setResult] = useState<CustomVoiceRecord | null>(null);
   const paid = auth.route === "pay_as_you_go";
+  const usesOfficialVoice = Boolean(officialVoiceId.trim());
+  const modelOptions = usesOfficialVoice ? TTS_MODEL_OPTIONS : GEN_MODEL_OPTIONS;
+  const modelId = usesOfficialVoice ? "stepaudio-3-tts" : "stepaudio-3-gen";
 
   function addStyle(text: string) {
     setDescription((current) => (current.includes(text) ? current : `${current.trim()}${current.trim() ? "，" : ""}${text}`.slice(0, 500)));
@@ -149,8 +154,9 @@ export function VoiceDesignPage({ auth, onChanged }: { auth: AuthSnapshot; onCha
 
             {paid ? <label className="check-field paid-confirm"><input type="checkbox" checked={confirmPaid} onChange={(event) => setConfirmPaid(event.target.checked)} />{t("我确认当前为按量付费渠道，本次设计试听可能产生真实费用。")}</label> : null}
             <ErrorMessage error={error} fallback={t("音色设计试听失败。")} />
-            <div className="voice-generate-row">
+            <div className="submit-row">
               <button className="button primary" type="submit">{busy ? t("正在生成…") : t("生成设计试听")}</button>
+              <ModelPicker options={modelOptions} value={modelId} disabled={busy || !auth.configured} />
             </div>
           </fieldset>
         </form>

@@ -3,6 +3,8 @@ import type { ArtifactMetadata, AuthSnapshot, PublicConfig, Voice } from "../../
 import { api, type TtsResponse } from "../api";
 import { ArtifactPlayer } from "../components/ArtifactPlayer";
 import { ErrorMessage } from "../components/ErrorMessage";
+import { ModelPicker } from "../components/ModelPicker";
+import { TTS_MODEL_OPTIONS } from "../models";
 import { usePreferences } from "../preferences";
 
 export function TtsPage({
@@ -257,9 +259,12 @@ export function TtsPage({
             {notice ? <p className="message notice">{notice}</p> : null}
             {!auth.configured ? <p className="message notice">{t("请先在 Step Code 登录 Step 账户，然后重载会话或重启。")}</p> : null}
 
-            <button className="button primary" type="submit" disabled={busy || !auth.configured}>
-              {busy ? t("正在生成并保存…") : candidateCount === 3 ? t("生成 3 个候选") : t("生成语音")}
-            </button>
+            <div className="submit-row">
+              <button className="button primary" type="submit" disabled={busy || !auth.configured}>
+                {busy ? t("正在生成并保存…") : candidateCount === 3 ? t("生成 3 个候选") : t("生成语音")}
+              </button>
+              <ModelPicker options={TTS_MODEL_OPTIONS} value="stepaudio-3-tts" disabled={busy || !auth.configured} />
+            </div>
           </fieldset>
         </form>
 

@@ -3,6 +3,8 @@ import type { AuthSnapshot, TranscriptRecord } from "../../../src/shared/types";
 import { loadTranscripts, transcribeAudio } from "../api";
 import { formatDate } from "../components/ArtifactPlayer";
 import { ErrorMessage } from "../components/ErrorMessage";
+import { ModelPicker } from "../components/ModelPicker";
+import { ASR_MODEL_OPTIONS } from "../models";
 import { usePreferences } from "../preferences";
 
 const MAX_BYTES = 100 * 1024 * 1024;
@@ -198,10 +200,7 @@ export function AsrPage({ auth }: { auth: AuthSnapshot }) {
               {file ? <button type="button" className="button secondary" onClick={() => setFile(null)}>{t("清除文件")}</button> : null}
             </div>
 
-            <div className="field-row">
-              <label className="field"><span>{t("模型")}</span><select value={model} onChange={(event) => setModel(event.target.value)}><option value="stepaudio-3-asr-max">stepaudio-3-asr-max</option><option value="stepaudio-3-asr">stepaudio-3-asr</option></select></label>
-              <label className="field"><span>{t("语言")}</span><input value={language} onChange={(event) => setLanguage(event.target.value)} placeholder="zh / en" /></label>
-            </div>
+            <label className="field"><span>{t("语言")}</span><input value={language} onChange={(event) => setLanguage(event.target.value)} placeholder="zh / en" /></label>
             <label className="field"><span>{t("热词（逗号分隔）")}</span><input value={hotwords} onChange={(event) => setHotwords(event.target.value)} placeholder="StepAudio, 阶跃星辰" /></label>
 
             <details className="advanced">
@@ -221,7 +220,10 @@ export function AsrPage({ auth }: { auth: AuthSnapshot }) {
             {paid ? <label className="check-field paid-confirm"><input type="checkbox" checked={confirmPaid} onChange={(event) => setConfirmPaid(event.target.checked)} />{t("我确认当前为按量付费渠道，本次转写可能产生真实费用。")}</label> : null}
             <ErrorMessage error={error} fallback="语音识别失败。" />
             {notice ? <p className="message notice">{notice}</p> : null}
-            <button className="button primary" type="submit" disabled={busy || !auth.configured}>{busy ? t("正在转写…") : t("开始转写")}</button>
+            <div className="submit-row">
+              <button className="button primary" type="submit" disabled={busy || !auth.configured}>{busy ? t("正在转写…") : t("开始转写")}</button>
+              <ModelPicker options={ASR_MODEL_OPTIONS} value={model} onChange={setModel} disabled={busy || !auth.configured} />
+            </div>
           </fieldset>
         </form>
 

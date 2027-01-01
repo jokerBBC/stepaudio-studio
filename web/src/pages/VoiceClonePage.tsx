@@ -7,6 +7,8 @@ import {
   voicePreviewUrl,
 } from "../api";
 import { ErrorMessage } from "../components/ErrorMessage";
+import { ModelPicker } from "../components/ModelPicker";
+import { VOICE_CLONE_MODEL_OPTIONS } from "../models";
 import { usePreferences } from "../preferences";
 import { WavRecorder } from "../recorder";
 
@@ -252,9 +254,16 @@ export function VoiceClonePage({ auth, onChanged }: { auth: AuthSnapshot; onChan
             </label>
             {paid ? <label className="check-field paid-confirm"><input type="checkbox" checked={confirmPaid} onChange={(event) => setConfirmPaid(event.target.checked)} />{t("我确认当前为按量付费渠道，本次克隆可能产生真实费用。")}</label> : null}
             <ErrorMessage error={error} fallback={t("创建克隆音色失败。")} />
-            <button className="button primary" type="submit" disabled={busy || !file || !authorized || recording}>
-              {busy ? t("正在处理…") : t("克隆声音，并同意服务条款")}
-            </button>
+            <div className="submit-row">
+              <button className="button primary" type="submit" disabled={busy || !file || !authorized || recording}>
+                {busy ? t("正在处理…") : t("克隆声音，并同意服务条款")}
+              </button>
+              <ModelPicker
+                options={VOICE_CLONE_MODEL_OPTIONS}
+                value="stepaudio-3-tts"
+                disabled={busy || !file || !authorized || recording || !auth.configured}
+              />
+            </div>
           </form>
         </section>
 

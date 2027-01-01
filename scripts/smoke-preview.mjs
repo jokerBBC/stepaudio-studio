@@ -40,7 +40,7 @@ try {
   if (status.headers.get("x-stepaudio-preview") !== "mock") throw new Error("Mock marker header is missing");
   const statusPayload = await status.json();
   if (!statusPayload.auth?.configured) throw new Error("Mock auth was not configured");
-  if (statusPayload.config?.version !== "0.3.4-preview") throw new Error("Preview version marker is missing");
+  if (statusPayload.config?.version !== "0.3.5-preview") throw new Error("Preview version marker is missing");
 
   for (const endpoint of ["/api/voices", "/api/artifacts", "/api/transcripts", "/api/music/jobs"]) {
     const response = await fetch(`${parsed.origin}${endpoint}`);

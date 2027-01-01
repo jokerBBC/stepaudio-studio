@@ -12,7 +12,7 @@ import type {
   Voice,
 } from "../src/shared/types";
 
-const PREVIEW_VERSION = "0.3.4-preview";
+const PREVIEW_VERSION = "0.3.5-preview";
 
 interface PreviewState {
   config: PublicConfig;

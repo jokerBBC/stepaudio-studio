@@ -8,6 +8,8 @@ import {
 } from "../api";
 import { ArtifactPlayer, formatDate } from "../components/ArtifactPlayer";
 import { ErrorMessage } from "../components/ErrorMessage";
+import { ModelPicker } from "../components/ModelPicker";
+import { MUSIC_MODEL_OPTIONS } from "../models";
 import { usePreferences } from "../preferences";
 
 function JobStatus({ status }: { status: MusicJob["status"] }) {
@@ -233,7 +235,10 @@ export function MusicPage({
             {paid ? <label className="check-field paid-confirm"><input type="checkbox" checked={confirmPaid} onChange={(event) => setConfirmPaid(event.target.checked)} />{t("我确认当前为按量付费渠道，本次音乐任务可能产生真实费用。")}</label> : null}
             <ErrorMessage error={error} fallback="音乐操作失败。" />
             {notice ? <p className="message notice">{notice}</p> : null}
-            <button className="button primary" type="submit" disabled={busy || !auth.configured}>{busy ? t("正在提交…") : t("提交音乐任务")}</button>
+            <div className="submit-row">
+              <button className="button primary" type="submit" disabled={busy || !auth.configured}>{busy ? t("正在提交…") : t("提交音乐任务")}</button>
+              <ModelPicker options={MUSIC_MODEL_OPTIONS} value="stepaudio-3-music" disabled={busy || !auth.configured} />
+            </div>
           </fieldset>
         </form>
 
