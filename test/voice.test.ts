@@ -1,8 +1,9 @@
 import { createServer, type Server } from "node:http";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { accountFingerprint, CustomVoiceStore } from "../src/core/custom-voices.js";
 import { Studio } from "../src/core/studio.js";
 import { listenOnAllowedPort } from "./helpers/http-server.js";
 
@@ -40,7 +41,7 @@ describe("Voice design and clone", () => {
       }
       if (request.url === "/step_plan/v1/audio/generate" || request.url === "/step_plan/v1/audio/speech") {
         response.writeHead(200, { "content-type": "audio/mpeg" });
-        response.end(generatedAudio);
+        response.end(body.toString("utf8").includes("第二轮") ? Buffer.from("ID3second-design-audio") : generatedAudio);
         return;
       }
       response.writeHead(404, { "content-type": "application/json" });
@@ -83,7 +84,7 @@ describe("Voice design and clone", () => {
     ]);
     expect(requests[0]?.body.toString("utf8")).toContain("storage");
     expect(requests[1]?.authorization).toBe("Bearer voice-host-secret");
-    const preview = await studio.previews.get(result.voice.id);
+    const preview = await studio.customPreviews.get(result.voice.id);
     expect(await readFile(preview.path)).toEqual(previewAudio);
     expect(await studio.listArtifacts()).toHaveLength(0);
     expect(studio.listVoices({ query: "我的克隆音色" })[0]).toMatchObject({
@@ -232,7 +233,7 @@ describe("Voice design and clone", () => {
       roles: [{ name: "音色", description: "三十岁，声音微哑，成熟温暖" }],
       scripts: [{ speaker: "音色", text: "欢迎收听深夜电台。" }],
     });
-    const preview = await studio.previews.get(voice.id);
+    const preview = await studio.customPreviews.get(voice.id);
     expect(await readFile(preview.path)).toEqual(generatedAudio);
   });
 
@@ -332,9 +333,217 @@ describe("Voice design and clone", () => {
     });
 
     await studio.deleteCustomVoice(voice.id);
-    await expect(studio.previews.get(voice.id)).rejects.toMatchObject({ code: "ARTIFACT_NOT_FOUND" });
+    await expect(studio.customPreviews.get(voice.id)).rejects.toMatchObject({ code: "ARTIFACT_NOT_FOUND" });
     const restarted = new Studio({ home: path.join(root, "home"), env: { STEPFUN_API_KEY: "voice-host-secret" } });
     await restarted.initialize();
     expect(restarted.customVoices.list()).toHaveLength(0);
+  });
+
+  it("stores custom voice previews in a separate directory and migrates legacy entries", async () => {
+    const studio = await createStudio();
+    const voice = await studio.designVoicePreview({
+      name: "目录测试",
+      description: "温暖女声",
+      sample_text: "你好。",
+    });
+    expect(studio.previews.has(voice.id)).toBe(false);
+    expect(studio.customPreviews.has(voice.id)).toBe(true);
+    expect(path.basename(path.dirname((await studio.customPreviews.get(voice.id)).path))).toBe("voice-previews");
+
+    const home = path.join(root, "legacy-home");
+    const legacy = new Studio({ home, env: { STEPFUN_API_KEY: "voice-host-secret" } });
+    await legacy.initialize();
+    const legacyId = "voice-11111111-2222-3333-4444-555555555555";
+    await legacy.previews.save(legacyId, "wav", Buffer.from("legacy-preview"));
+
+    const migrated = new Studio({ home, env: { STEPFUN_API_KEY: "voice-host-secret" } });
+    await migrated.initialize();
+    expect(migrated.previews.has(legacyId)).toBe(false);
+    expect(migrated.customPreviews.has(legacyId)).toBe(true);
+    expect(await readFile((await migrated.customPreviews.get(legacyId)).path)).toEqual(Buffer.from("legacy-preview"));
+  });
+
+  it("does not serve custom-style previews without a matching scoped record", async () => {
+    const studio = await createStudio();
+    const orphanId = "voice-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
+    await studio.customPreviews.save(orphanId, "wav", Buffer.from("orphan-preview"));
+    await expect(studio.voicePreview(orphanId)).rejects.toMatchObject({ code: "ARTIFACT_NOT_FOUND" });
+    await expect(studio.voicePreview("unknown-voice-id")).rejects.toMatchObject({ code: "ARTIFACT_NOT_FOUND" });
+  });
+
+  it("reuses the scoped design record and refreshes its preview instead of leaving an orphan", async () => {
+    const studio = await createStudio();
+    const first = await studio.designVoicePreview({
+      name: "第一次设计",
+      description: "温暖女声",
+      sample_text: "你好。",
+      official_voice_id: "official-voice-123",
+    });
+    const second = await studio.designVoicePreview({
+      name: "第二次设计",
+      description: "第二轮描述",
+      sample_text: "再见。",
+      official_voice_id: "official-voice-123",
+    });
+    expect(second.id).toBe(first.id);
+    expect(second).toMatchObject({
+      name: "第二次设计",
+      description: "第二轮描述",
+      sampleText: "再见。",
+      usableForTts: true,
+      upstreamId: "official-voice-123",
+    });
+    expect(studio.customVoices.list()).toHaveLength(1);
+    expect(studio.customPreviews.keys()).toEqual([first.id]);
+    expect(await readFile((await studio.customPreviews.get(first.id)).path)).toEqual(Buffer.from("ID3second-design-audio"));
+
+    const otherAccount = new Studio({ home: path.join(root, "home"), env: { STEPFUN_API_KEY: "other-host-secret" } });
+    await otherAccount.initialize();
+    const otherAccountVoice = await otherAccount.designVoicePreview({
+      name: "其他账号设计",
+      description: "温暖女声",
+      sample_text: "你好。",
+      official_voice_id: "official-voice-123",
+    });
+    expect(otherAccountVoice.id).not.toBe(first.id);
+    expect(otherAccount.customPreviews.has(otherAccountVoice.id)).toBe(true);
+
+    const otherRegion = new Studio({
+      home: path.join(root, "home"),
+      env: { STEPFUN_API_KEY: "voice-host-secret", STEPFUN_REGION: "overseas" },
+    });
+    await otherRegion.initialize();
+    const otherRegionVoice = await otherRegion.designVoicePreview({
+      name: "其他区域设计",
+      description: "温暖女声",
+      sample_text: "你好。",
+      official_voice_id: "official-voice-123",
+    });
+    expect(otherRegionVoice.id).not.toBe(first.id);
+    expect(otherRegionVoice.id).not.toBe(otherAccountVoice.id);
+  });
+
+  it("keeps a single record and preview when the same design runs concurrently", async () => {
+    const studio = await createStudio();
+    const [first, second] = await Promise.all([
+      studio.designVoicePreview({
+        name: "并发设计一",
+        description: "温暖女声",
+        sample_text: "你好。",
+        official_voice_id: "official-voice-concurrent",
+      }),
+      studio.designVoicePreview({
+        name: "并发设计二",
+        description: "温暖女声",
+        sample_text: "你好。",
+        official_voice_id: "official-voice-concurrent",
+      }),
+    ]);
+    expect(first.id).toBe(second.id);
+    expect(studio.customVoices.list()).toHaveLength(1);
+    expect(studio.customPreviews.keys()).toEqual([first.id]);
+  });
+
+  it("rolls back the in-memory record when persisting a clone promotion fails", async () => {
+    const studio = await createStudio();
+    const referencePath = path.join(root, "reference-persist.mp3");
+    await writeFile(referencePath, Buffer.from("mock-reference-audio"));
+    const result = await studio.cloneVoicePreviewFile({
+      file_path: referencePath,
+      sample_text: "试听",
+      name: "持久化失败",
+      description: "测试",
+    });
+    const voice = result.voice;
+    const voicesPath = path.join(root, "home", "voices.json");
+    await rm(voicesPath, { force: true });
+    await mkdir(voicesPath, { recursive: true });
+    await expect(studio.cloneVoiceCreate({
+      file_id: "file-voice-123",
+      name: "正式音色",
+      description: "测试",
+      preview_voice_id: voice.id,
+      confirm_create: true,
+    })).rejects.toMatchObject({ code: "INTERNAL" });
+    expect(studio.customVoices.get(voice.id)).toMatchObject({ usableForTts: false });
+    expect(studio.customVoices.get(voice.id).upstreamId).toBeUndefined();
+  });
+
+  it("keeps the persisted custom voice list in sync under concurrent writes", async () => {
+    const studio = await createStudio();
+    const [first, second] = await Promise.all([
+      studio.designVoicePreview({ name: "并发甲", description: "温暖女声", sample_text: "你好。" }),
+      studio.designVoicePreview({ name: "并发乙", description: "温暖女声", sample_text: "你好。" }),
+    ]);
+    const third = await studio.designVoicePreview({ name: "并发丙", description: "温暖女声", sample_text: "你好。" });
+    await Promise.all([studio.deleteCustomVoice(first.id), studio.deleteCustomVoice(second.id)]);
+    const persisted = JSON.parse(await readFile(path.join(root, "home", "voices.json"), "utf8")) as { id: string }[];
+    expect(persisted.map((item) => item.id)).toEqual([third.id]);
+    expect(studio.customVoices.list().map((item) => item.id)).toEqual([third.id]);
+  });
+
+  it("serializes store mutations and restores the full record list when a write fails", async () => {
+    const home = path.join(root, "store-transaction");
+    await mkdir(home, { recursive: true });
+    const store = new CustomVoiceStore(home);
+    const base = {
+      description: "测试",
+      sampleText: "你好。",
+      source: "designed" as const,
+      usableForTts: false,
+      language: "zh",
+      createdAt: "2027-01-02T00:00:00.000Z",
+      region: "domestic" as const,
+      accountFingerprint: accountFingerprint("voice-host-secret"),
+    };
+    const seeded = Array.from({ length: 500 }, (_, index) => ({
+      ...base,
+      id: `voice-seed-${String(index).padStart(3, "0")}`,
+      name: `种子${index}`,
+    }));
+    await writeFile(store.filePath, JSON.stringify(seeded));
+    await store.load();
+    await rm(store.filePath, { force: true });
+    await mkdir(store.filePath, { recursive: true });
+    const results = await Promise.allSettled([
+      store.add({ ...base, id: "voice-fail-a", name: "失败甲" }),
+      store.add({ ...base, id: "voice-fail-b", name: "失败乙" }),
+    ]);
+    expect(results.every((result) => result.status === "rejected")).toBe(true);
+    expect(store.list()).toHaveLength(500);
+    expect(store.list()[499]?.id).toBe("voice-seed-499");
+    expect(store.list().some((item) => item.id === "voice-fail-a" || item.id === "voice-fail-b")).toBe(false);
+
+    await rm(store.filePath, { recursive: true, force: true });
+    await store.add({ ...base, id: "voice-ok", name: "成功" });
+    const persisted = JSON.parse(await readFile(store.filePath, "utf8")) as { id: string }[];
+    expect(persisted).toHaveLength(500);
+    expect(persisted[0]?.id).toBe("voice-ok");
+    expect(persisted.some((item) => item.id === "voice-seed-499")).toBe(false);
+    expect(persisted.some((item) => item.id === "voice-fail-a" || item.id === "voice-fail-b")).toBe(false);
+  });
+
+  it("rejects a draft-only delete queued behind a clone promotion", async () => {
+    const home = path.join(root, "store-draft-race");
+    await mkdir(home, { recursive: true });
+    const store = new CustomVoiceStore(home);
+    await store.load();
+    await store.add({
+      id: "voice-draft-race",
+      name: "草稿",
+      description: "测试",
+      sampleText: "你好。",
+      source: "cloned",
+      usableForTts: false,
+      language: "zh",
+      createdAt: "2027-01-02T00:00:00.000Z",
+      region: "domestic",
+      accountFingerprint: accountFingerprint("voice-host-secret"),
+    });
+    const promotion = store.update("voice-draft-race", { usableForTts: true, upstreamId: "voice-tone-race" });
+    const deletion = store.remove("voice-draft-race", { draftOnly: true });
+    await expect(deletion).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    await promotion;
+    expect(store.get("voice-draft-race")).toMatchObject({ usableForTts: true, upstreamId: "voice-tone-race" });
   });
 });

@@ -318,6 +318,10 @@ export async function deleteCustomVoice(id: string): Promise<void> {
   await api(`/api/voices/${encodeURIComponent(id)}`, { method: "DELETE" });
 }
 
+export async function deleteCloneDraft(id: string): Promise<void> {
+  await api(`/api/voices/${encodeURIComponent(id)}?draft=1`, { method: "DELETE" });
+}
+
 export function audioUrl(id: string): string {
   return `/api/artifacts/${encodeURIComponent(id)}/audio`;
 }

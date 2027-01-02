@@ -245,7 +245,7 @@ export default function App() {
             />
           ) : null}
           {tab === "voice-design" ? <VoiceDesignPage auth={auth} onChanged={refreshVoices} /> : null}
-          {tab === "voice-clone" ? <VoiceClonePage auth={auth} onChanged={refreshVoices} /> : null}
+          {tab === "voice-clone" ? <VoiceClonePage auth={auth} voices={voices} onChanged={refreshVoices} /> : null}
           {tab === "history" ? (
             <HistoryPage
               artifacts={artifacts}

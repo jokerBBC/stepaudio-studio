@@ -47,6 +47,15 @@
 - [x] 修复本地自定义音色跨账号/跨区域显示：国内站账号登录时，国际站账号创建的自定义音色记录仍显示在音色库（使用后上游返回 400）。已为 `CustomVoiceRecord` 增加 `region` 与 `accountFingerprint`（API Key 的 SHA-256 摘要，不保存原始 Key）；`Studio.listVoices`、自定义试听、删除、`testCustomVoice`、`cloneCreate` 均校验当前账号与区域作用域；历史无作用域记录保留在本地 `voices.json` 但从列表隐藏；已补充跨区域/跨账号回归测试。
 - [x] 修复国内 Step Plan 路径克隆上传 404：实测 `GET/POST https://api.stepfun.com/step_plan/v1/files` 返回 404，而 `https://api.stepfun.com/v1/files` 路由存在（空请求返回 400）；`/step_plan/v1/audio/voices/preview`、`/step_plan/v1/audio/voices`、`/v1/audio/voices/preview`、`/v1/audio/voices` 均存在（空请求返回 400 `input_invalid`）。文件上传统一使用公共 `/v1/files`（Step Plan 路径时把 `/step_plan/v1` 替换为 `/v1`），克隆试听/创建接口仍走当前渠道路径；已更新回归测试。
 - [x] 国内站 MCP 克隆流程实测（2027-01-02）：使用海外克隆试听 WAV 作为参考音频，`voice_clone_preview` 生成试听 `voice-4d29e698-376c-47a2-ae3d-71b4cd8462c5`；用户确认后 `voice_clone_create` 成功创建正式音色，`upstream_voice_id=voice-tone-XHMLzLebyq`，`usable_for_tts=true`，`voices_list` 与 UI 音色库均可见；国内站 UI 不再显示海外账号的自定义音色记录。
+- [x] 修复自定义音色试听与内置试听缓存混放：克隆/设计/测试生成的试听改存 `~/.stepaudio-studio/voice-previews/`，`previews/` 只保留内置官方音色缓存；启动时自动迁移旧 `previews/voice-*` 试听并清理旧清单项。`Studio.voicePreview` 只对内置音色 ID 回退到内置缓存，未登记记录的自定义 ID 直接返回 `ARTIFACT_NOT_FOUND`，修复孤儿预览可被其他账号读取。
+- [x] 修复重复设计同一官方音色遗留孤儿预览：`designPreview` 在同账号同区域复用已有 `upstreamId` 记录并覆盖试听，不再返回旧记录的同时留下新试听文件；补充同账号复用、跨账号与跨区域独立记录的回归测试。
+- [x] 恢复国际站 `elegantgentle-female`、`livelybreezy-female` 官方试听 URL 作为干净安装回退：存在区域专用本地试听（`voiceId__region`）时优先使用本地试听并在列表隐藏官方 URL，否则回退官方链接。`zixinnansheng` 与新增 8 个音色没有官方试听 URL，干净安装仍无试听（插件包不包含音频，`verify:package` 禁止音频文件）。
+- [x] WebUI 克隆/设计/测试接口改为返回剔除 `accountFingerprint` 的公共记录（与 `toPublicMusicJob` 一致）；`/api/voices` 的自定义音色补充 `createdAt`。
+- [x] WebUI 克隆页新增“克隆试听草稿”列表：展示当前账号/区域未转正的克隆试听，可播放、单条删除或清空；不做自动清理（TTL 与生成前自动删除均未实现）。
+- [x] 复审补充修复：`VoicePreviewStore.load()` 在读取/隔离 manifest 前校验目录与文件包含关系，拒绝符号链接逃逸且不触碰 home 外文件；区域试听仅按已验证可读的文件计算可用性，文件缺失时回退共享/官方试听；删除接口支持 `?draft=1` 仅删除未转正的试听草稿，避免与正式创建并发时误删已转正音色，预览清理失败不再让删除报错；并发重复设计会清理未使用的试听文件；UI Preview Mock 的克隆创建按 `preview_voice_id` 更新原草稿。旧试听迁移失败保持静默并留在原目录，每次启动重试（按用户要求不处理历史遗留记录）。
+- [x] 最终复核修复：`CustomVoiceStore` 写盘改为串行队列并在失败时回滚内存（`add` / `update` / `remove`）；`cloneCreate` 在 `update` 失败且记录仍存在时返回 `INTERNAL` 而不是静默成功；`VoicePreviewStore.get()` 发现文件缺失时清除 `available` 状态，`listVoices` 自定义音色 `previewAvailable` 改用 `available()`；UI Preview Mock 补齐 `?draft=1` 草稿校验、`preview_voice_id` 校验与语言列表同步。
+- [x] 收尾复核修复：`CustomVoiceStore` 的 `add` / `update` / `remove` 改为串行事务（内存修改与写盘在同一队列任务内完成，失败时恢复完整旧快照，包含 500 条上限淘汰项）；UI Preview Mock 统一静态/动态自定义音色查找并按服务端 Zod 语义校验 `preview_voice_id`；克隆页草稿仅在 `previewAvailable` 为真时渲染播放器。
+- [x] 并发草稿删除竞态修复：`draftOnly` 校验移入 `CustomVoiceStore.remove()` 的队列任务内，与 `update()` 转正串行执行，转正排队在前时草稿删除返回 `INVALID_INPUT` 而不是删掉正式音色；补充队列顺序回归测试。
 
 ## 2027-01-02 海外实测记录
 
@@ -73,7 +82,7 @@
 国际站原有 7 个官方音色试听核对（2027-01-02）：
 
 - 使用 `stepaudio-3-asr-max` 通过 MCP 对 7 个试听音频执行 ASR（用户已确认按量付费；音频为官方文档样本或本地试听缓存）。
-- 中文试听：`elegantgentle-female`（“您的满意是我们最大的追求，感谢您选择我们的服务。”）、`livelybreezy-female`（“我们的在线课程帮助数千人实现了职业突破，下一个成功的就是您。”）、`zixinnansheng`（本地试听“欢迎来到 Step Audio 工作台，希望今天创作顺利。”）。已使用这些音色以英文默认欢迎文本重新合成，写入 `~/.stepaudio-studio/previews/` 的海外专用试听；海外目录移除 `/static/platform-docs` 中文官方试听链接，改为使用本地英文试听。
+- 中文试听：`elegantgentle-female`（“您的满意是我们最大的追求，感谢您选择我们的服务。”）、`livelybreezy-female`（“我们的在线课程帮助数千人实现了职业突破，下一个成功的就是您。”）、`zixinnansheng`（本地试听“欢迎来到 Step Audio 工作台，希望今天创作顺利。”）。已使用这些音色以英文默认欢迎文本重新合成，写入 `~/.stepaudio-studio/previews/` 的海外专用试听；海外目录移除 `/static/platform-docs` 中文官方试听链接，改为使用本地英文试听（后续修复项已把这两个官方链接恢复为无本地英文试听时的回退，本地区域试听仍优先）。
 - 英文试听：`vibrant-youth`、`lively-girl`、`soft-spoken-gentleman`、`magnetic-voiced-male` 保留官方英文试听 URL，并将 `data/voices.json` 海外 `sampleText` 更新为 ASR 得到的对应官方英文文本。
 - 本地试听缓存新增区域专用键 `voiceId__region`（优先于共享 `voiceId` 回退），避免海外英文试听覆盖国内已有中文试听；`Studio` / WebUI 已适配并补充回归测试。
 
@@ -160,4 +169,4 @@
 >
 > DeepSeek V4.1 flash review 复核：无阻断问题，确认 v0.4.1 打包产物与当时工作树一致；随后已修复其有效发现，包括国际站占位试听文案、服务端错误信息展示、双语音色搜索、官方试听按需加载与 Range/缓存/取消/体积边界、设置区域刷新、矮视口侧栏固定、动态警告翻译、星标布局与可访问性，并补充相应回归测试。最终复核又指出错误响应缓存头、英文错误覆盖、警告切换语言、场景别名、死 key、提前拒绝取消响应体、独立 API 未配置副标题和自定义标签本地化等非阻断问题，均已修复并补充测试；最后一轮复核仅残留 3 个未使用翻译 key，亦已删除并重新构建、打包和验证。
 >
-> 2027-01-02 国际站音色补充：8 个原仅国内目录包含的官方音色（`Alfie`、`Ethan`、`Matthew`、`kailangqingnian`、`linjiagege`、`nuanxinlizi`、`qingshunvsheng`、`tianrunnvsheng`）经用户确认按量付费通过 MCP 以英文默认欢迎文本试跑，均成功返回可用 WAV；已加入 `data/voices.json` 国际站目录（7 → 15），试跑音频已写入本地 `~/.stepaudio-studio/previews/` 试听缓存，临时设计音色记录与临时试听文件已清理。已同步更新 `README.md`、`skills/stepaudio-studio/SKILL.md` 与测试计数；已通过类型检查、153 项测试、构建、MCP/WebUI 冒烟、重新打包与干净包验证。
+> 2027-01-02 国际站音色补充：8 个原仅国内目录包含的官方音色（`Alfie`、`Ethan`、`Matthew`、`kailangqingnian`、`linjiagege`、`nuanxinlizi`、`qingshunvsheng`、`tianrunnvsheng`）经用户确认按量付费通过 MCP 以英文默认欢迎文本试跑，均成功返回可用 WAV；已加入 `data/voices.json` 国际站目录（7 → 15），试跑音频已写入本地 `~/.stepaudio-studio/previews/` 试听缓存，临时设计音色记录与临时试听文件已清理。已同步更新 `README.md`、`skills/stepaudio-studio/SKILL.md` 与测试计数；已通过类型检查、168 项测试、构建、MCP/WebUI 冒烟、重新打包与干净包验证。

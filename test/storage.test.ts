@@ -195,6 +195,12 @@ describe("Local store resilience and path validation", () => {
       JSON.stringify({ "voice-escape": { file: "secret.mp3", mimeType: "audio/mpeg" } }),
     );
     await store.load();
-    await expect(store.get("voice-escape")).rejects.toMatchObject({ code: "PATH_NOT_ALLOWED" });
+    expect(store.has("voice-escape")).toBe(false);
+    await expect(store.get("voice-escape")).rejects.toMatchObject({ code: "ARTIFACT_NOT_FOUND" });
+
+    await writeFile(path.join(outside, "manifest.json"), "{corrupt");
+    await store.load();
+    expect(await readFile(path.join(outside, "manifest.json"), "utf8")).toBe("{corrupt");
+    expect(await readdir(outside)).toEqual(["manifest.json"]);
   });
 });

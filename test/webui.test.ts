@@ -159,6 +159,63 @@ describe("WebUI security and API", () => {
     expect(preview.rawPayload).toEqual(audioBytes.subarray(1, 5));
   });
 
+  it("omits account fingerprints from custom voice responses and removes deleted drafts", async () => {
+    cookie = await exchangeTicket();
+    const created = await controls.app.inject({
+      method: "POST",
+      url: "/api/voices/design/preview",
+      headers: { host, origin, cookie },
+      payload: { name: "草稿音色", description: "温暖女声", sample_text: "你好。" },
+    });
+    expect(created.statusCode).toBe(200);
+    expect(created.body).not.toContain("accountFingerprint");
+    const voice = created.json() as { id: string; name: string; source: string; usableForTts: boolean };
+    expect(voice).toMatchObject({ name: "草稿音色", source: "designed", usableForTts: false });
+
+    const listed = await controls.app.inject({ method: "GET", url: "/api/voices", headers: { host, cookie } });
+    const draft = listed.json().voices.find((item: { id: string }) => item.id === voice.id);
+    expect(draft).toMatchObject({ previewAvailable: true, usableForTts: false });
+    expect(typeof draft.createdAt).toBe("string");
+
+    const preview = await controls.app.inject({
+      method: "GET",
+      url: `/api/voices/${voice.id}/preview`,
+      headers: { host, cookie },
+    });
+    expect(preview.statusCode).toBe(200);
+
+    const deleted = await controls.app.inject({
+      method: "DELETE",
+      url: `/api/voices/${voice.id}?draft=1`,
+      headers: { host, origin, cookie },
+    });
+    expect(deleted.statusCode).toBe(200);
+    expect(deleted.json()).toEqual({ deleted: true });
+    const missing = await controls.app.inject({
+      method: "GET",
+      url: `/api/voices/${voice.id}/preview`,
+      headers: { host, cookie },
+    });
+    expect(missing.statusCode).toBe(404);
+
+    const formal = await controls.app.inject({
+      method: "POST",
+      url: "/api/voices/design/preview",
+      headers: { host, origin, cookie },
+      payload: { name: "正式音色", description: "温暖女声", sample_text: "你好。", official_voice_id: "official-voice-1" },
+    });
+    expect(formal.statusCode).toBe(200);
+    const formalId = (formal.json() as { id: string }).id;
+    const rejected = await controls.app.inject({
+      method: "DELETE",
+      url: `/api/voices/${formalId}?draft=1`,
+      headers: { host, origin, cookie },
+    });
+    expect(rejected.statusCode).toBe(400);
+    const kept = await controls.app.inject({ method: "GET", url: "/api/voices", headers: { host, cookie } });
+    expect(kept.json().voices.some((item: { id: string }) => item.id === formalId)).toBe(true);
+  });
+
   it("proxies official voice samples without requiring generation", async () => {
     cookie = await exchangeTicket();
     const preview = await controls.app.inject({

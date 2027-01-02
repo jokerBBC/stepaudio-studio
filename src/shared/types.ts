@@ -66,6 +66,7 @@ export interface Voice {
   source: VoiceSource;
   usableForTts?: boolean;
   previewAvailable?: boolean;
+  createdAt?: string;
   previewUrl?: string;
   region?: ResolvedRegion;
   models?: string[];

@@ -342,7 +342,8 @@
             "education",
             "emotional companionship"
           ],
-          "sampleText": "Welcome to StepAudio Studio. Let's create something great today."
+          "sampleText": "Welcome to StepAudio Studio. Let's create something great today.",
+          "previewUrl": "https://static-openapi.stepfun.com/static/platform-docs/resource/1764232963968_2lpzrh.wav"
         }
       }
     },
@@ -405,7 +406,8 @@
             "education",
             "marketing"
           ],
-          "sampleText": "Welcome to StepAudio Studio. Let's create something great today."
+          "sampleText": "Welcome to StepAudio Studio. Let's create something great today.",
+          "previewUrl": "https://static-openapi.stepfun.com/static/platform-docs/resource/1764227859773_6r0lga.wav"
         }
       }
     },

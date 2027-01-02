@@ -180,6 +180,7 @@ function createInitialState(): PreviewState {
     { id: "voice-radio-host", upstreamId: "voice-radio-host", name: "深夜电台", description: "温暖低沉，语速偏慢，像深夜电台主持人。", languages: ["zh"], tags: ["warm", "calm"], sampleText: "今晚，想和你聊聊那些慢慢变好的小事。", source: "designed", usableForTts: false, previewAvailable: true },
     { id: "voice-travel-vlogger", upstreamId: "voice-travel-vlogger", name: "旅行 Vlogger", description: "清爽年轻，自然亲切，略带笑意。", languages: ["zh", "en"], tags: ["natural", "lively"], sampleText: "下一站，我们去看海。", source: "designed", usableForTts: false, previewAvailable: true },
     { id: "voice-clone-demo", upstreamId: "voice-clone-demo", name: "我的声音", description: "由参考音频创建的自定义音色。", languages: ["zh"], tags: ["voice-clone"], sampleText: "这是用我的声音生成的一段测试。", source: "cloned", usableForTts: true, previewAvailable: true },
+    { id: "voice-clone-draft", name: "克隆试听草稿", description: "尚未创建为正式音色的克隆试听。", languages: ["zh"], tags: ["voice-clone"], sampleText: "这是一段克隆试听草稿。", source: "cloned", usableForTts: false, previewAvailable: true, createdAt: "2027-01-02T03:00:00.000Z" },
   ];
   const state: PreviewState = { config, auth, voices, customVoices: [], artifacts: [], transcripts: [], musicJobs: [] };
   state.artifacts.push(
@@ -234,12 +235,12 @@ function addCustomVoice(state: PreviewState, record: CustomVoiceRecord): void {
     tags: [record.source === "designed" ? "voice-design" : "voice-clone"],
     source: record.source,
     usableForTts: record.usableForTts,
+    createdAt: record.createdAt,
     previewAvailable: true,
   });
 }
 
 function makeCustomVoice(
-  state: PreviewState,
   body: Record<string, unknown>,
   source: "designed" | "cloned",
 ): CustomVoiceRecord {
@@ -253,7 +254,7 @@ function makeCustomVoice(
     source,
     usableForTts: source === "cloned" || Boolean(officialId),
     language: text(body.language, "zh"),
-    createdAt: new Date(state.musicJobs[0]?.createdAt ?? Date.now()).toISOString(),
+    createdAt: new Date().toISOString(),
   };
 }
 
@@ -347,15 +348,78 @@ async function handlePreviewRequest(
 
   if (pathname === "/api/voices/clone/preview" && method === "POST") {
     const body = await readJson(req);
-    const voice = makeCustomVoice(state, body, "cloned");
+    const voice = makeCustomVoice(body, "cloned");
     voice.usableForTts = false;
+    addCustomVoice(state, voice);
     sendJson(res, 200, { voice, fileId: `preview-file-${randomUUID()}` });
     return true;
   }
 
   if (pathname === "/api/voices/clone/create" && method === "POST") {
     const body = await readJson(req);
-    const voice = makeCustomVoice(state, body, "cloned");
+    const rawPreviewId = body.preview_voice_id;
+    if (rawPreviewId !== undefined && (typeof rawPreviewId !== "string" || rawPreviewId.length < 1 || rawPreviewId.length > 200)) {
+      sendJson(res, 400, { error: { code: "INVALID_INPUT", message: "preview_voice_id 必须是尚未绑定的克隆试听音色。" } });
+      return true;
+    }
+    if (typeof rawPreviewId === "string") {
+      const previewId = rawPreviewId;
+      const record = state.customVoices.find((item) => item.id === previewId);
+      const listed = state.voices.find((item) => item.id === previewId && item.source !== "builtin");
+      if (!record && !listed) {
+        sendJson(res, 404, { error: { code: "ARTIFACT_NOT_FOUND", message: "未找到自定义音色。" } });
+        return true;
+      }
+      const source = record?.source ?? listed?.source;
+      const usable = record?.usableForTts ?? listed?.usableForTts ?? false;
+      const upstreamId = record?.upstreamId ?? listed?.upstreamId;
+      if (source !== "cloned" || usable || upstreamId) {
+        sendJson(res, 400, { error: { code: "INVALID_INPUT", message: "preview_voice_id 必须是尚未绑定的克隆试听音色。" } });
+        return true;
+      }
+      const target: CustomVoiceRecord = record ?? {
+        id: previewId,
+        name: listed?.name ?? "我的声音",
+        description: listed?.description ?? "",
+        sampleText: listed?.sampleText ?? "",
+        source: "cloned",
+        usableForTts: false,
+        language: listed?.languages[0] ?? "zh",
+        createdAt: listed?.createdAt ?? new Date().toISOString(),
+      };
+      target.name = text(body.name, target.name);
+      target.description = text(body.description, target.description);
+      target.sampleText = text(body.sample_text, target.sampleText);
+      target.language = text(body.language, target.language);
+      target.upstreamId = `preview-voice-${randomUUID()}`;
+      target.usableForTts = true;
+      if (!record) state.customVoices.push(target);
+      if (listed) {
+        listed.name = target.name;
+        listed.description = target.description;
+        listed.sampleText = target.sampleText;
+        listed.languages = [target.language];
+        listed.upstreamId = target.upstreamId;
+        listed.usableForTts = true;
+      } else {
+        state.voices.push({
+          id: target.id,
+          ...(target.upstreamId ? { upstreamId: target.upstreamId } : {}),
+          name: target.name,
+          description: target.description,
+          sampleText: target.sampleText,
+          languages: [target.language],
+          tags: ["voice-clone"],
+          source: target.source,
+          usableForTts: target.usableForTts,
+          createdAt: target.createdAt,
+          previewAvailable: true,
+        });
+      }
+      sendJson(res, 200, target);
+      return true;
+    }
+    const voice = makeCustomVoice(body, "cloned");
     addCustomVoice(state, voice);
     sendJson(res, 200, voice);
     return true;
@@ -363,7 +427,7 @@ async function handlePreviewRequest(
 
   if (pathname === "/api/voices/design/preview" && method === "POST") {
     const body = await readJson(req);
-    const voice = makeCustomVoice(state, body, "designed");
+    const voice = makeCustomVoice(body, "designed");
     addCustomVoice(state, voice);
     sendJson(res, 200, voice);
     return true;
@@ -386,6 +450,16 @@ async function handlePreviewRequest(
   const voiceDelete = /^\/api\/voices\/([^/]+)$/u.exec(pathname);
   if (voiceDelete && method === "DELETE") {
     const id = decodeURIComponent(voiceDelete[1] ?? "");
+    const record = state.customVoices.find((item) => item.id === id)
+      ?? state.voices.find((item) => item.id === id && item.source !== "builtin");
+    if (!record) {
+      sendJson(res, 404, { error: { code: "ARTIFACT_NOT_FOUND", message: "未找到自定义音色。" } });
+      return true;
+    }
+    if (url.searchParams.get("draft") === "1" && record.usableForTts) {
+      sendJson(res, 400, { error: { code: "INVALID_INPUT", message: "只能删除尚未创建为正式音色的试听草稿。" } });
+      return true;
+    }
     state.customVoices = state.customVoices.filter((item) => item.id !== id);
     state.voices = state.voices.filter((item) => item.id !== id);
     sendJson(res, 200, { deleted: true });

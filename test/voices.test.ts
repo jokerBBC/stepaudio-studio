@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -108,6 +108,90 @@ describe("Default voice catalog", () => {
     });
     await domestic.initialize();
     expect(path.basename((await domestic.voicePreview("zixinnansheng")).path)).toBe("zixinnansheng.mp3");
+  });
+
+  it("keeps official overseas previews as clean-install fallback until a regional local preview exists", async () => {
+    const overseas = new Studio({
+      home: path.join(root, "home-clean"),
+      env: { STEPFUN_REGION: "overseas" },
+    });
+    await overseas.initialize();
+    const clean = overseas.listVoices();
+    expect(clean.find((voice) => voice.id === "elegantgentle-female")).toMatchObject({
+      previewAvailable: false,
+      previewUrl: "https://static-openapi.stepfun.com/static/platform-docs/resource/1764232963968_2lpzrh.wav",
+    });
+    expect(clean.find((voice) => voice.id === "livelybreezy-female")?.previewUrl)
+      .toBe("https://static-openapi.stepfun.com/static/platform-docs/resource/1764227859773_6r0lga.wav");
+
+    await overseas.previews.save("elegantgentle-female__overseas", "mp3", Buffer.from("english-preview"));
+    const updated = overseas.listVoices().find((voice) => voice.id === "elegantgentle-female");
+    expect(updated?.previewAvailable).toBe(true);
+    expect(updated?.previewUrl).toBeUndefined();
+    expect(path.basename((await overseas.voicePreview("elegantgentle-female")).path))
+      .toBe("elegantgentle-female__overseas.mp3");
+  });
+
+  it("falls back when a regional preview entry has no readable file", async () => {
+    const home = path.join(root, "home-missing");
+    const previewDir = path.join(home, "previews");
+    await mkdir(previewDir, { recursive: true });
+    await writeFile(
+      path.join(previewDir, "manifest.json"),
+      JSON.stringify({
+        "elegantgentle-female__overseas": { file: "elegantgentle-female__overseas.mp3", mimeType: "audio/mpeg" },
+        "zixinnansheng__overseas": { file: "zixinnansheng__overseas.mp3", mimeType: "audio/mpeg" },
+        "zixinnansheng": { file: "zixinnansheng.mp3", mimeType: "audio/mpeg" },
+      }),
+    );
+    await writeFile(path.join(previewDir, "zixinnansheng.mp3"), Buffer.from("shared-preview"));
+    const studio = new Studio({ home, env: { STEPFUN_REGION: "overseas" } });
+    await studio.initialize();
+    const voices = studio.listVoices();
+    expect(voices.find((voice) => voice.id === "elegantgentle-female")).toMatchObject({
+      previewAvailable: false,
+      previewUrl: "https://static-openapi.stepfun.com/static/platform-docs/resource/1764232963968_2lpzrh.wav",
+    });
+    await expect(studio.voicePreview("elegantgentle-female")).rejects.toMatchObject({ code: "ARTIFACT_NOT_FOUND" });
+    expect(voices.find((voice) => voice.id === "zixinnansheng")?.previewAvailable).toBe(true);
+    expect(path.basename((await studio.voicePreview("zixinnansheng")).path)).toBe("zixinnansheng.mp3");
+  });
+
+  it("drops a regional preview after its file disappears and restores the official fallback", async () => {
+    const studio = new Studio({
+      home: path.join(root, "home-runtime"),
+      env: { STEPFUN_REGION: "overseas" },
+    });
+    await studio.initialize();
+    await studio.previews.save("elegantgentle-female__overseas", "mp3", Buffer.from("english-preview"));
+    expect(studio.listVoices().find((voice) => voice.id === "elegantgentle-female")?.previewAvailable).toBe(true);
+    await rm((await studio.previews.get("elegantgentle-female__overseas")).path);
+    await expect(studio.voicePreview("elegantgentle-female")).rejects.toMatchObject({ code: "ARTIFACT_NOT_FOUND" });
+    expect(studio.listVoices().find((voice) => voice.id === "elegantgentle-female")).toMatchObject({
+      previewAvailable: false,
+      previewUrl: "https://static-openapi.stepfun.com/static/platform-docs/resource/1764232963968_2lpzrh.wav",
+    });
+  });
+
+  it("reports custom voice preview availability only when the preview file is readable", async () => {
+    const studio = new Studio({
+      home: path.join(root, "home-custom-missing"),
+      env: { STEPFUN_API_KEY: "voice-test-secret", STEPFUN_REGION: "domestic" },
+    });
+    await studio.initialize();
+    await studio.customVoices.add({
+      id: "voice-custom-missing",
+      name: "缺少试听",
+      description: "test",
+      sampleText: "hello",
+      source: "designed",
+      usableForTts: false,
+      language: "zh",
+      createdAt: "2027-01-02T00:00:00.000Z",
+      region: "domestic",
+      accountFingerprint: accountFingerprint("voice-test-secret"),
+    });
+    expect(studio.listVoices({ query: "缺少试听" })[0]).toMatchObject({ previewAvailable: false });
   });
 
   it("fetches official previews only from the static StepFun allowlist", async () => {

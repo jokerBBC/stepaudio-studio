@@ -15,7 +15,7 @@ interface VoiceToolsOptions {
   config: ConfigStore;
   credentials: CredentialStore;
   customVoices: CustomVoiceStore;
-  previews: VoicePreviewStore;
+  customPreviews: VoicePreviewStore;
   env?: NodeJS.ProcessEnv;
   fetchImpl?: typeof fetch;
   timeoutMs?: number;
@@ -44,7 +44,7 @@ export class VoiceTools {
   readonly #config: ConfigStore;
   readonly #credentials: CredentialStore;
   readonly #customVoices: CustomVoiceStore;
-  readonly #previews: VoicePreviewStore;
+  readonly #customPreviews: VoicePreviewStore;
   readonly #env: NodeJS.ProcessEnv;
   readonly #fetch: typeof fetch;
   readonly #timeoutMs: number;
@@ -53,7 +53,7 @@ export class VoiceTools {
     this.#config = options.config;
     this.#credentials = options.credentials;
     this.#customVoices = options.customVoices;
-    this.#previews = options.previews;
+    this.#customPreviews = options.customPreviews;
     this.#env = options.env ?? process.env;
     this.#fetch = options.fetchImpl ?? fetch;
     this.#timeoutMs = options.timeoutMs ?? 120_000;
@@ -97,7 +97,7 @@ export class VoiceTools {
       throw new StudioError("RESULT_TOO_LARGE", "克隆试听音频为空或超过 100 MB。");
     }
     const voiceId = `voice-${randomUUID()}`;
-    await this.#previews.save(voiceId, "wav", bytes);
+    await this.#customPreviews.save(voiceId, "wav", bytes);
     const voice = await this.#customVoices.add({
       id: voiceId,
       name: input.name,
@@ -153,6 +153,13 @@ export class VoiceTools {
           language: input.language,
         });
       } catch (error) {
+        if (this.#customVoices.find(input.previewVoiceId)) {
+          throw new StudioError(
+            "INTERNAL",
+            `音色已创建但本地保存失败；请记录 upstream_voice_id=${upstreamId} 后重试。`,
+            { cause: error },
+          );
+        }
         try {
           return await this.#customVoices.add({
             id: `voice-${randomUUID()}`,
@@ -258,9 +265,19 @@ export class VoiceTools {
     if (!bytes.byteLength || bytes.byteLength > 100 * 1024 * 1024) {
       throw new StudioError("RESULT_TOO_LARGE", "设计试听音频为空或超过 100 MB。");
     }
-    const voiceId = `voice-${randomUUID()}`;
-    await this.#previews.save(voiceId, "wav", bytes);
-    return this.#customVoices.add({
+    const existing = input.officialVoiceId ? this.#customVoices.findByUpstream(input.officialVoiceId, scope) : undefined;
+    const voiceId = existing?.id ?? `voice-${randomUUID()}`;
+    await this.#customPreviews.save(voiceId, "wav", bytes);
+    if (existing) {
+      return this.#customVoices.update(voiceId, {
+        name: input.name,
+        description: input.description,
+        sampleText: input.sampleText,
+        language: input.language,
+        usableForTts: true,
+      });
+    }
+    const record = await this.#customVoices.add({
       id: voiceId,
       name: input.name,
       description: input.description,
@@ -273,6 +290,8 @@ export class VoiceTools {
       accountFingerprint: scope.accountFingerprint,
       ...(input.officialVoiceId ? { upstreamId: input.officialVoiceId } : {}),
     });
+    if (record.id !== voiceId) await this.#customPreviews.remove(voiceId).catch(() => undefined);
+    return record;
   }
 
   async testVoice(input: {
@@ -313,7 +332,7 @@ export class VoiceTools {
     if (!bytes.byteLength || bytes.byteLength > 100 * 1024 * 1024) {
       throw new StudioError("RESULT_TOO_LARGE", "音色测试音频为空或超过 100 MB。");
     }
-    await this.#previews.save(voice.id, "wav", bytes);
+    await this.#customPreviews.save(voice.id, "wav", bytes);
     return voice;
   }
 

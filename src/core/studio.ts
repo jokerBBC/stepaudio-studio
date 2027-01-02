@@ -5,7 +5,7 @@ import { ArtifactStore, ConfigStore, CredentialStore, requireApiKey, resolveAuth
 import { StepAudioClient } from "./client.js";
 import { StudioError } from "./errors.js";
 import { VoiceCatalog } from "./voices.js";
-import { VoicePreviewStore, type VoicePreview } from "./previews.js";
+import { previewExtensionForMime, VoicePreviewStore, type VoicePreview } from "./previews.js";
 import { JobStore } from "./jobs.js";
 import { TranscriptStore } from "./transcripts.js";
 import { MusicClient } from "./music.js";
@@ -41,12 +41,12 @@ import type {
   ArtifactKind,
   ArtifactMetadata,
   AuthSnapshot,
+  CustomVoiceRecord,
   PublicConfig,
   GenInput,
   MusicJob,
   MusicInput,
   PublicMusicJob,
-  ResolvedRegion,
   TtsInput,
   Voice,
 } from "../shared/types.js";
@@ -56,6 +56,7 @@ export class Studio {
   readonly credentials: CredentialStore;
   readonly voices = new VoiceCatalog();
   readonly previews: VoicePreviewStore;
+  readonly customPreviews: VoicePreviewStore;
   readonly jobs: JobStore;
   readonly transcripts: TranscriptStore;
   readonly client: StepAudioClient;
@@ -79,6 +80,7 @@ export class Studio {
     this.config = new ConfigStore(options.home);
     this.credentials = new CredentialStore(this.config.credentialsPath);
     this.previews = new VoicePreviewStore(this.config.home);
+    this.customPreviews = new VoicePreviewStore(this.config.home, "voice-previews");
     this.jobs = new JobStore(this.config.home);
     this.transcripts = new TranscriptStore(this.config.home);
     this.customVoices = new CustomVoiceStore(this.config.home);
@@ -109,7 +111,7 @@ export class Studio {
       config: this.config,
       credentials: this.credentials,
       customVoices: this.customVoices,
-      previews: this.previews,
+      customPreviews: this.customPreviews,
       ...(options.env ? { env: options.env } : {}),
       ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}),
     });
@@ -120,6 +122,8 @@ export class Studio {
     if (this.config.get().authMode === "independent_api") await this.credentials.load();
     else this.credentials.unload();
     await this.previews.load();
+    await this.customPreviews.load();
+    await this.migrateLegacyCustomPreviews();
     await this.jobs.load();
     await this.transcripts.load();
     await this.customVoices.load();
@@ -341,14 +345,14 @@ export class Studio {
     });
   }
 
-  async deleteCustomVoice(id: string): Promise<void> {
+  async deleteCustomVoice(id: string, options: { draftOnly?: boolean } = {}): Promise<void> {
     this.scopedCustomVoice(id);
-    await this.customVoices.remove(id);
-    await this.previews.remove(id);
-  }
-
-  hasVoicePreview(voiceId: string, region: ResolvedRegion = this.authSnapshot().region): boolean {
-    return this.previews.has(`${voiceId}__${region}`) || this.previews.has(voiceId);
+    await this.customVoices.remove(id, options);
+    try {
+      await this.customPreviews.remove(id);
+    } catch {
+      // The record is already gone; a leftover preview file cannot be served.
+    }
   }
 
   async voicePreview(voiceId: string): Promise<VoicePreview> {
@@ -358,11 +362,38 @@ export class Studio {
       if (!scope || !recordMatchesScope(custom, scope)) {
         throw new StudioError("ARTIFACT_NOT_FOUND", "该音色暂无试听音频。");
       }
-      return this.previews.get(voiceId);
+      return this.customPreviews.get(voiceId);
     }
+    if (!this.voices.contains(voiceId)) throw new StudioError("ARTIFACT_NOT_FOUND", "该音色暂无试听音频。");
     const regionalKey = `${voiceId}__${this.authSnapshot().region}`;
-    if (this.previews.has(regionalKey)) return this.previews.get(regionalKey);
+    if (this.previews.available(regionalKey)) {
+      try {
+        return await this.previews.get(regionalKey);
+      } catch (error) {
+        if (!(error instanceof StudioError) || error.code !== "ARTIFACT_NOT_FOUND") throw error;
+      }
+    }
     return this.previews.get(voiceId);
+  }
+
+  toPublicCustomVoice(record: CustomVoiceRecord): Omit<CustomVoiceRecord, "accountFingerprint"> {
+    const { accountFingerprint: _accountFingerprint, ...publicRecord } = record;
+    return publicRecord;
+  }
+
+  private async migrateLegacyCustomPreviews(): Promise<void> {
+    for (const id of this.previews.keys()) {
+      if (!/^voice-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) continue;
+      try {
+        const preview = await this.previews.get(id);
+        const extension = previewExtensionForMime(preview.mimeType);
+        if (!extension) continue;
+        await this.customPreviews.save(id, extension, await readFile(preview.path));
+        await this.previews.remove(id);
+      } catch {
+        // Leave legacy entries in place; voicePreview no longer serves them.
+      }
+    }
   }
 
   private voiceScope(): VoiceScope | undefined {
@@ -424,11 +455,16 @@ export class Studio {
     if (!parsed.success) throw this.validationError(parsed.error);
     const region = this.authSnapshot().region;
     const scope = this.voiceScope();
-    const builtins = this.voices.list(parsed.data.query, region).map((voice) => ({
-      ...voice,
-      usableForTts: true,
-      previewAvailable: this.hasVoicePreview(voice.id, region),
-    }));
+    const builtins = this.voices.list(parsed.data.query, region).map((voice) => {
+      const regionalPreview = this.previews.available(`${voice.id}__${region}`);
+      const { previewUrl, ...rest } = voice;
+      return {
+        ...rest,
+        ...(regionalPreview || !previewUrl ? {} : { previewUrl }),
+        usableForTts: true,
+        previewAvailable: regionalPreview || this.previews.available(voice.id),
+      };
+    });
     const custom = (scope ? this.customVoices.list().filter((voice) => recordMatchesScope(voice, scope)) : [])
       .filter((voice) => {
         const query = parsed.data.query?.toLocaleLowerCase();
@@ -451,7 +487,8 @@ export class Studio {
         sampleText: voice.sampleText,
         source: voice.source,
         usableForTts: voice.usableForTts,
-        previewAvailable: this.previews.has(voice.id),
+        createdAt: voice.createdAt,
+        previewAvailable: this.customPreviews.available(voice.id),
       }));
     return [...builtins, ...custom];
   }

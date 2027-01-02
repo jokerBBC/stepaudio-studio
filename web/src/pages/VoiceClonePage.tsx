@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import type { AuthSnapshot, CustomVoiceRecord } from "../../../src/shared/types";
+import type { AuthSnapshot, CustomVoiceRecord, Voice } from "../../../src/shared/types";
 import {
   cloneVoiceCreate,
   cloneVoicePreview,
+  deleteCloneDraft,
   testCustomVoice,
   voicePreviewUrl,
   type VoiceClonePreviewResponse,
 } from "../api";
 import { ErrorMessage } from "../components/ErrorMessage";
+import { formatDate } from "../i18n";
 import { ModelPicker } from "../components/ModelPicker";
 import { VOICE_CLONE_MODEL_OPTIONS } from "../models";
 import { usePreferences } from "../preferences";
@@ -25,7 +27,7 @@ function fileToBase64(file: File): Promise<string> {
   });
 }
 
-export function VoiceClonePage({ auth, onChanged }: { auth: AuthSnapshot; onChanged: () => Promise<void> }) {
+export function VoiceClonePage({ auth, voices, onChanged }: { auth: AuthSnapshot; voices: Voice[]; onChanged: () => Promise<void> }) {
   const { locale, t } = usePreferences();
   const [file, setFile] = useState<File | null>(null);
   const [originalUrl, setOriginalUrl] = useState<string | null>(null);
@@ -46,9 +48,12 @@ export function VoiceClonePage({ auth, onChanged }: { auth: AuthSnapshot; onChan
     : "At that moment I thought, wow, after finding myself I could focus on my inner world and create so many things. That exhibition opened up a whole new world for me, and I was deeply moved.");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  const [draftBusy, setDraftBusy] = useState(false);
+  const [draftError, setDraftError] = useState<unknown>(null);
   const recorderRef = useRef<WavRecorder | null>(null);
   const paid = auth.route === "pay_as_you_go";
   const activeVoice = created ?? preview?.voice ?? null;
+  const drafts = voices.filter((voice) => voice.source === "cloned" && voice.usableForTts === false);
 
   useEffect(() => {
     if (!file) {
@@ -206,6 +211,42 @@ export function VoiceClonePage({ auth, onChanged }: { auth: AuthSnapshot; onChan
     }
   }
 
+  async function discardDraft(id: string) {
+    setDraftError(null);
+    setDraftBusy(true);
+    try {
+      await deleteCloneDraft(id);
+      if (preview?.voice.id === id) setPreview(null);
+      if (created?.id === id) setCreated(null);
+      await onChanged();
+    } catch (caught) {
+      setDraftError(caught);
+    } finally {
+      setDraftBusy(false);
+    }
+  }
+
+  async function clearDrafts() {
+    if (!drafts.length || !window.confirm(t("确定清空全部克隆试听草稿吗？"))) return;
+    setDraftError(null);
+    setDraftBusy(true);
+    try {
+      for (const draft of drafts) {
+        try {
+          await deleteCloneDraft(draft.id);
+          if (preview?.voice.id === draft.id) setPreview(null);
+        } catch (caught) {
+          setDraftError(caught);
+        }
+      }
+      await onChanged();
+    } catch (caught) {
+      setDraftError(caught);
+    } finally {
+      setDraftBusy(false);
+    }
+  }
+
   return (
     <section className="page voice-clone-page">
       <div className="page-heading">
@@ -274,7 +315,7 @@ export function VoiceClonePage({ auth, onChanged }: { auth: AuthSnapshot; onChan
             {paid ? <label className="check-field paid-confirm"><input type="checkbox" checked={confirmPaid} onChange={(event) => setConfirmPaid(event.target.checked)} />{t("我确认当前为按量付费渠道，本次克隆可能产生真实费用。")}</label> : null}
             <ErrorMessage error={error} fallback={preview ? "创建克隆音色失败。" : "克隆试听失败。"} />
             <div className="submit-row">
-              <button className="button primary" type="submit" disabled={busy || !file || !authorized || recording || Boolean(created)}>
+              <button className="button primary" type="submit" disabled={busy || draftBusy || !file || !authorized || recording || Boolean(created)}>
                 {busy
                   ? t("正在处理…")
                   : created
@@ -286,7 +327,7 @@ export function VoiceClonePage({ auth, onChanged }: { auth: AuthSnapshot; onChan
               <ModelPicker
                 options={VOICE_CLONE_MODEL_OPTIONS}
                 value="stepaudio-3-tts"
-                disabled={busy || !file || !authorized || recording || Boolean(created) || !auth.configured}
+                disabled={busy || draftBusy || !file || !authorized || recording || Boolean(created) || !auth.configured}
               />
             </div>
           </form>
@@ -317,11 +358,39 @@ export function VoiceClonePage({ auth, onChanged }: { auth: AuthSnapshot; onChan
             <span>{t("测试文本")}</span>
             <textarea rows={5} value={testText} onChange={(event) => setTestText(event.target.value)} />
           </label>
-          <button className="button primary" type="button" disabled={!created || busy} onClick={() => void generateTest()}>
+          <button className="button primary" type="button" disabled={!created || busy || draftBusy} onClick={() => void generateTest()}>
             {busy ? t("正在生成…") : t("生成测试")}
           </button>
         </section>
       </div>
+
+      {drafts.length > 0 ? (
+        <section className="panel clone-drafts">
+          <div className="panel-title">
+            <h2>{t("克隆试听草稿")}</h2>
+            <button type="button" className="button secondary" disabled={draftBusy || busy} onClick={() => void clearDrafts()}>{t("清空草稿")}</button>
+          </div>
+          <p className="muted">{t("未创建为正式音色的克隆试听会保留在这里，可随时试听或删除。")}</p>
+          <ul className="draft-list">
+            {drafts.map((draft) => (
+              <li className="draft-item" key={draft.id}>
+                <div className="draft-meta">
+                  <strong>{draft.name}</strong>
+                  <code>{draft.id}</code>
+                  {draft.createdAt ? <small>{formatDate(locale, draft.createdAt)}</small> : null}
+                </div>
+                {draft.previewAvailable ? (
+                  <audio controls preload="none" src={voicePreviewUrl(draft.id)} />
+                ) : (
+                  <span className="hint">{t("试听文件缺失")}</span>
+                )}
+                <button type="button" className="button danger" disabled={draftBusy || busy} onClick={() => void discardDraft(draft.id)}>{t("删除")}</button>
+              </li>
+            ))}
+          </ul>
+          <ErrorMessage error={draftError} fallback="删除音色失败。" />
+        </section>
+      ) : null}
     </section>
   );
 }
