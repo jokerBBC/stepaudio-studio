@@ -186,7 +186,7 @@ export function createWorkbenchApp(options: {
 
   app.get("/api/voices/:id/preview", async (request, reply) => {
     const { id } = request.params as { id: string };
-    const preview = await options.studio.previews.get(id);
+    const preview = await options.studio.voicePreview(id);
     const info = await stat(preview.path);
     let range: Range | undefined;
     try {
@@ -207,21 +207,27 @@ export function createWorkbenchApp(options: {
   app.post(
     "/api/voices/clone/preview",
     { bodyLimit: 180 * 1024 * 1024 },
-    async (request) => options.studio.cloneVoicePreviewWeb(request.body),
+    async (request) => {
+      const result = await options.studio.cloneVoicePreviewWeb(request.body);
+      return { voice: options.studio.toPublicCustomVoice(result.voice), fileId: result.fileId };
+    },
   );
 
-  app.post("/api/voices/clone/create", async (request) => options.studio.cloneVoiceCreate(request.body));
+  app.post("/api/voices/clone/create", async (request) =>
+    options.studio.toPublicCustomVoice(await options.studio.cloneVoiceCreate(request.body)));
 
-  app.post("/api/voices/design/preview", async (request) => options.studio.designVoicePreview(request.body));
+  app.post("/api/voices/design/preview", async (request) =>
+    options.studio.toPublicCustomVoice(await options.studio.designVoicePreview(request.body)));
 
   app.post("/api/voices/:id/test", async (request) => {
     const { id } = request.params as { id: string };
-    return options.studio.testCustomVoice({ ...(request.body as object), voice_id: id });
+    return options.studio.toPublicCustomVoice(await options.studio.testCustomVoice({ ...(request.body as object), voice_id: id }));
   });
 
   app.delete("/api/voices/:id", async (request) => {
     const { id } = request.params as { id: string };
-    await options.studio.deleteCustomVoice(id);
+    const query = request.query as { draft?: unknown };
+    await options.studio.deleteCustomVoice(id, { draftOnly: query.draft === "1" });
     return { deleted: true };
   });
 

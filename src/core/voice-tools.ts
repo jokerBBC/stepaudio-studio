@@ -2,15 +2,20 @@ import { randomUUID } from "node:crypto";
 import { StudioError, retryAfterSeconds, safeRequestId } from "./errors.js";
 import { errorType, mapHttpError, upstreamUnavailable } from "./client.js";
 import { requireApiKey, type ConfigStore, type CredentialStore } from "./config.js";
-import type { CustomVoiceStore } from "./custom-voices.js";
+import {
+  accountFingerprint,
+  recordMatchesScope,
+  type CustomVoiceStore,
+  type VoiceScope,
+} from "./custom-voices.js";
 import type { VoicePreviewStore } from "./previews.js";
-import { GEN_MODEL, TTS_MODEL, type CustomVoiceRecord } from "../shared/types.js";
+import { GEN_MODEL, TTS_MODEL, type AuthSnapshot, type CustomVoiceRecord } from "../shared/types.js";
 
 interface VoiceToolsOptions {
   config: ConfigStore;
   credentials: CredentialStore;
   customVoices: CustomVoiceStore;
-  previews: VoicePreviewStore;
+  customPreviews: VoicePreviewStore;
   env?: NodeJS.ProcessEnv;
   fetchImpl?: typeof fetch;
   timeoutMs?: number;
@@ -31,11 +36,15 @@ async function readJsonRecord(response: Response): Promise<Record<string, unknow
   }
 }
 
+function publicFilesBaseUrl(baseUrl: string): string {
+  return baseUrl.replace(/\/step_plan\/v1$/, "/v1");
+}
+
 export class VoiceTools {
   readonly #config: ConfigStore;
   readonly #credentials: CredentialStore;
   readonly #customVoices: CustomVoiceStore;
-  readonly #previews: VoicePreviewStore;
+  readonly #customPreviews: VoicePreviewStore;
   readonly #env: NodeJS.ProcessEnv;
   readonly #fetch: typeof fetch;
   readonly #timeoutMs: number;
@@ -44,7 +53,7 @@ export class VoiceTools {
     this.#config = options.config;
     this.#credentials = options.credentials;
     this.#customVoices = options.customVoices;
-    this.#previews = options.previews;
+    this.#customPreviews = options.customPreviews;
     this.#env = options.env ?? process.env;
     this.#fetch = options.fetchImpl ?? fetch;
     this.#timeoutMs = options.timeoutMs ?? 120_000;
@@ -69,7 +78,8 @@ export class VoiceTools {
       throw new StudioError("FILE_TOO_LARGE", "参考音频必须非空且小于 128 MB。");
     }
     const { apiKey, snapshot } = this.#auth(input.confirmPaidApi);
-    const fileId = await this.#upload(apiKey, snapshot.baseUrl, input.bytes, input.filename, extension, snapshot.authMode, input.signal);
+    const scope = this.#scope(apiKey, snapshot);
+    const fileId = await this.#upload(apiKey, publicFilesBaseUrl(snapshot.baseUrl), input.bytes, input.filename, extension, snapshot.authMode, input.signal);
     const body: Record<string, unknown> = {
       model: TTS_MODEL,
       file_id: fileId,
@@ -87,7 +97,7 @@ export class VoiceTools {
       throw new StudioError("RESULT_TOO_LARGE", "克隆试听音频为空或超过 100 MB。");
     }
     const voiceId = `voice-${randomUUID()}`;
-    await this.#previews.save(voiceId, "wav", bytes);
+    await this.#customPreviews.save(voiceId, "wav", bytes);
     const voice = await this.#customVoices.add({
       id: voiceId,
       name: input.name,
@@ -97,6 +107,8 @@ export class VoiceTools {
       usableForTts: false,
       language: input.language,
       createdAt: new Date().toISOString(),
+      region: scope.region,
+      accountFingerprint: scope.accountFingerprint,
     });
     return { voice, fileId };
   }
@@ -119,7 +131,8 @@ export class VoiceTools {
       );
     }
     const { apiKey, snapshot } = this.#auth(input.confirmPaidApi);
-    const preview = input.previewVoiceId ? this.#customVoices.get(input.previewVoiceId) : undefined;
+    const scope = this.#scope(apiKey, snapshot);
+    const preview = input.previewVoiceId ? this.#scopedCustomVoice(input.previewVoiceId, scope) : undefined;
     if (preview && (preview.source !== "cloned" || preview.usableForTts || preview.upstreamId)) {
       throw new StudioError("INVALID_INPUT", "preview_voice_id 必须是尚未绑定的克隆试听音色。");
     }
@@ -140,6 +153,13 @@ export class VoiceTools {
           language: input.language,
         });
       } catch (error) {
+        if (this.#customVoices.find(input.previewVoiceId)) {
+          throw new StudioError(
+            "INTERNAL",
+            `音色已创建但本地保存失败；请记录 upstream_voice_id=${upstreamId} 后重试。`,
+            { cause: error },
+          );
+        }
         try {
           return await this.#customVoices.add({
             id: `voice-${randomUUID()}`,
@@ -151,6 +171,8 @@ export class VoiceTools {
             usableForTts: true,
             language: input.language,
             createdAt: new Date().toISOString(),
+            region: scope.region,
+            accountFingerprint: scope.accountFingerprint,
           });
         } catch (fallbackError) {
           throw new StudioError(
@@ -172,6 +194,8 @@ export class VoiceTools {
         usableForTts: true,
         language: input.language,
         createdAt: new Date().toISOString(),
+        region: scope.region,
+        accountFingerprint: scope.accountFingerprint,
       });
     } catch (error) {
       throw new StudioError(
@@ -192,6 +216,7 @@ export class VoiceTools {
     signal?: AbortSignal;
   }): Promise<CustomVoiceRecord> {
     const { apiKey, snapshot } = this.#auth(input.confirmPaidApi);
+    const scope = this.#scope(apiKey, snapshot);
     let bytes: Uint8Array;
     if (input.officialVoiceId) {
       bytes = await this.#request(`${snapshot.baseUrl}/audio/speech`, {
@@ -240,9 +265,19 @@ export class VoiceTools {
     if (!bytes.byteLength || bytes.byteLength > 100 * 1024 * 1024) {
       throw new StudioError("RESULT_TOO_LARGE", "设计试听音频为空或超过 100 MB。");
     }
-    const voiceId = `voice-${randomUUID()}`;
-    await this.#previews.save(voiceId, "wav", bytes);
-    return this.#customVoices.add({
+    const existing = input.officialVoiceId ? this.#customVoices.findByUpstream(input.officialVoiceId, scope) : undefined;
+    const voiceId = existing?.id ?? `voice-${randomUUID()}`;
+    await this.#customPreviews.save(voiceId, "wav", bytes);
+    if (existing) {
+      return this.#customVoices.update(voiceId, {
+        name: input.name,
+        description: input.description,
+        sampleText: input.sampleText,
+        language: input.language,
+        usableForTts: true,
+      });
+    }
+    const record = await this.#customVoices.add({
       id: voiceId,
       name: input.name,
       description: input.description,
@@ -251,8 +286,12 @@ export class VoiceTools {
       usableForTts: Boolean(input.officialVoiceId),
       language: input.language,
       createdAt: new Date().toISOString(),
+      region: scope.region,
+      accountFingerprint: scope.accountFingerprint,
       ...(input.officialVoiceId ? { upstreamId: input.officialVoiceId } : {}),
     });
+    if (record.id !== voiceId) await this.#customPreviews.remove(voiceId).catch(() => undefined);
+    return record;
   }
 
   async testVoice(input: {
@@ -261,11 +300,12 @@ export class VoiceTools {
     confirmPaidApi: boolean;
     signal?: AbortSignal;
   }): Promise<CustomVoiceRecord> {
-    const voice = this.#customVoices.get(input.voiceId);
+    const { apiKey, snapshot } = this.#auth(input.confirmPaidApi);
+    const scope = this.#scope(apiKey, snapshot);
+    const voice = this.#scopedCustomVoice(input.voiceId, scope);
     if (!voice.usableForTts || !voice.upstreamId) {
       throw new StudioError("INVALID_INPUT", "该音色尚未绑定可用的官方音色 ID。");
     }
-    const { apiKey, snapshot } = this.#auth(input.confirmPaidApi);
     const bytes = await this.#request(`${snapshot.baseUrl}/audio/speech`, {
       method: "POST",
       headers: {
@@ -292,7 +332,7 @@ export class VoiceTools {
     if (!bytes.byteLength || bytes.byteLength > 100 * 1024 * 1024) {
       throw new StudioError("RESULT_TOO_LARGE", "音色测试音频为空或超过 100 MB。");
     }
-    await this.#previews.save(voice.id, "wav", bytes);
+    await this.#customPreviews.save(voice.id, "wav", bytes);
     return voice;
   }
 
@@ -341,6 +381,18 @@ export class VoiceTools {
       );
     }
     return { apiKey, snapshot };
+  }
+
+  #scope(apiKey: string, snapshot: AuthSnapshot): VoiceScope {
+    return { region: snapshot.region, accountFingerprint: accountFingerprint(apiKey) };
+  }
+
+  #scopedCustomVoice(id: string, scope: VoiceScope): CustomVoiceRecord {
+    const voice = this.#customVoices.find(id);
+    if (!voice || !recordMatchesScope(voice, scope)) {
+      throw new StudioError("ARTIFACT_NOT_FOUND", "未找到自定义音色。");
+    }
+    return voice;
   }
 
   async #upload(apiKey: string, baseUrl: string, bytes: Uint8Array, filename: string, extension: string, authMode: string, signal?: AbortSignal): Promise<string> {

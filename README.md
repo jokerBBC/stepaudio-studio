@@ -11,7 +11,7 @@ StepAudio Studio 是一个可导入 Step Code 桌面端的独立插件。M3 提�
 - TTS 支持上游 SSE / WebSocket 流式合成，WebUI 可在音频到达时增量播放，并在完成后原子保存完整文件。
 - 暖色主题、中英双语、历史分类筛选、歌词结构标签快捷插入。
 - 类型安全中英文词典、动态参数/日期/时长/字节格式化与结构化错误翻译，切换语言无需刷新。
-- 默认音色库按账号区域过滤：国内 73 个、国际 7 个官方音色；支持场景/情绪下拉筛选、收藏筛选和免生成官方试听，缺失试听可使用本地默认试听缓存。
+- 默认音色库按账号区域过滤：国内 73 个、国际 15 个官方音色；支持场景/情绪下拉筛选、收藏筛选和免生成官方试听，缺失试听可使用本地默认试听缓存。
 - 生成页展示当前模型，悬停查看国内/海外价格；ASR 支持 Max 与标准模型切换。
 - 默认复用 Step Code 登录态并自动识别账号区域；同一账号的 Step Plan 与按量付费复用该区域 Key，但必须显式切换渠道。
 - 音频原子写入、元数据 sidecar、音乐任务持久化、转写记录、路径包含关系校验和密钥不回传。
@@ -101,6 +101,7 @@ GitHub Actions 会在 Ubuntu 和 Windows 上使用 Node.js 20 和 26 自动运�
 - Step Code 桌面工作台不暴露手填 API Key，避免增加泄露风险。
 - 按量付费调用必须设置 `confirm_paid_api=true`，WebUI 也会要求勾选费用确认。
 - 不允许 Step Plan 与按量付费之间静默回退。
+- 克隆参考音频上传统一使用公共 `/v1/files`（Step Plan 路径没有 `/files` 路由，实测返回 404）；该上传不计费、不改变当前渠道路径，克隆试听与创建接口仍走当前渠道。
 
 Playground 活动额度不必然等于 API 免费额度；实际费用以账户和渠道为准。
 
@@ -183,8 +184,11 @@ jobs.json                   # Music 异步任务
 transcripts.json            # ASR 转写记录
 voices.json                 # 自定义音色元数据
 previews/
-  manifest.json             # 音色试听映射
+  manifest.json             # 内置官方音色试听映射
   <voice>.mp3               # 用户导入的试听，不进入插件包
+voice-previews/
+  manifest.json             # 自定义音色（克隆/设计/测试）试听映射
+  <voiceId>.wav             # 自定义音色试听，删除音色时一并删除
 artifacts/
   tts/  gen/  music/        # 音频与 sidecar
 ```
@@ -208,6 +212,8 @@ node scripts/import-previews.mjs "/path/to/preview-audio"
 ```
 
 脚本会复制 `<voice>.mp3` 到 `~/.stepaudio-studio/previews/`，生成 `manifest.json`，并按 SHA-256 回填能确认是默认试听的历史文本。试听文件不会打入插件 ZIP。
+
+自定义音色的试听单独保存在 `~/.stepaudio-studio/voice-previews/`，与内置试听缓存分开；旧版本遗留在 `previews/` 下的 `voice-*` 试听会在启动时自动迁移。未创建为正式音色的克隆试听会出现在 WebUI 克隆页的“克隆试听草稿”列表，可播放、单条删除或清空。
 
 ## 安全模型
 

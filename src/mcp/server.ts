@@ -196,7 +196,7 @@ export async function createStudioMcpServer(studio: Studio): Promise<StudioMcpSe
     async (args, extra) => {
       try {
         const result = await studio.cloneVoicePreviewFile(args, extra.signal);
-        const preview = await studio.previews.get(result.voice.id);
+        const preview = await studio.customPreviews.get(result.voice.id);
         return jsonResult({
           voice_id: result.voice.id,
           file_id: result.fileId,
@@ -246,7 +246,7 @@ export async function createStudioMcpServer(studio: Studio): Promise<StudioMcpSe
     async (args, extra) => {
       try {
         const voice = await studio.designVoicePreview(args, extra.signal);
-        const preview = await studio.previews.get(voice.id);
+        const preview = await studio.customPreviews.get(voice.id);
         return jsonResult({
           voice_id: voice.id,
           upstream_voice_id: voice.upstreamId,
@@ -272,7 +272,7 @@ export async function createStudioMcpServer(studio: Studio): Promise<StudioMcpSe
     async (args, extra) => {
       try {
         const voice = await studio.testCustomVoice(args, extra.signal);
-        const preview = await studio.previews.get(voice.id);
+        const preview = await studio.customPreviews.get(voice.id);
         return jsonResult({
           voice_id: voice.id,
           upstream_voice_id: voice.upstreamId,

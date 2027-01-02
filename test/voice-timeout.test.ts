@@ -34,7 +34,7 @@ describe("VoiceTools timeout and cancellation", () => {
   let config: ConfigStore;
   let credentials: CredentialStore;
   let customVoices: CustomVoiceStore;
-  let previews: VoicePreviewStore;
+  let customPreviews: VoicePreviewStore;
 
   beforeEach(async () => {
     root = await mkdtemp(path.join(tmpdir(), "stepaudio-voice-timeout-"));
@@ -45,7 +45,7 @@ describe("VoiceTools timeout and cancellation", () => {
     });
     credentials = new CredentialStore(config.credentialsPath);
     customVoices = new CustomVoiceStore(config.home);
-    previews = new VoicePreviewStore(config.home);
+    customPreviews = new VoicePreviewStore(config.home, "voice-previews");
   });
 
   afterEach(async () => {
@@ -61,7 +61,7 @@ describe("VoiceTools timeout and cancellation", () => {
       config,
       credentials,
       customVoices,
-      previews,
+      customPreviews,
       env: { STEPFUN_API_KEY: "voice-timeout-secret" },
       fetchImpl,
       timeoutMs,

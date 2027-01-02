@@ -66,6 +66,7 @@ export interface Voice {
   source: VoiceSource;
   usableForTts?: boolean;
   previewAvailable?: boolean;
+  createdAt?: string;
   previewUrl?: string;
   region?: ResolvedRegion;
   models?: string[];
@@ -81,6 +82,8 @@ export interface CustomVoiceRecord {
   usableForTts: boolean;
   language: string;
   createdAt: string;
+  region?: ResolvedRegion;
+  accountFingerprint?: string;
 }
 
 export interface TtsInput {

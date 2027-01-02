@@ -214,12 +214,16 @@ export const asrWebSchema = z
 export type AsrFileDto = z.infer<typeof asrFileSchema>;
 export type AsrWebDto = z.infer<typeof asrWebSchema>;
 
+const cloneLanguageSchema = z
+  .enum(["zh", "en"], { message: "克隆音色仅支持 zh、en 语言。" })
+  .default("zh");
+
 const voiceCloneFields = {
   text: boundedText(1000, true).optional(),
   sample_text: boundedText(500),
   name: z.string().trim().min(1).max(100),
   description: z.string().trim().max(1000),
-  language: z.string().trim().min(1).max(20).default("zh"),
+  language: cloneLanguageSchema,
   confirm_paid_api: z.boolean().default(false),
 };
 
@@ -244,7 +248,7 @@ export const voiceCloneCreateSchema = z
     text: boundedText(1000, true).optional(),
     name: z.string().trim().min(1).max(100),
     description: z.string().trim().max(1000),
-    language: z.string().trim().min(1).max(20).default("zh"),
+    language: cloneLanguageSchema,
     preview_voice_id: z.string().min(1).max(200).optional(),
     confirm_create: z.literal(true),
     confirm_paid_api: z.boolean().default(false),
