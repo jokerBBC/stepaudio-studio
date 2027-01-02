@@ -224,6 +224,7 @@ export const en = {
   "生成设计试听": "Generate design preview",
   "上传 5–18 秒 mp3/wav 参考音频，先生成试听，确认后再创建正式音色。": "Upload 5–18 seconds of mp3/wav reference audio, preview first, then create a formal voice after confirmation.",
   "音色克隆仅支持 mp3、wav 参考音频。": "Voice cloning supports mp3/wav reference audio only.",
+  "克隆音色仅支持中文和英文；其他语言请使用支持该语言的官方音色。": "Cloned voices support Chinese and English only. For other languages, use an official voice that supports the language.",
   "克隆试听失败。": "Clone preview failed.",
   "克隆试听": "Clone preview",
   "正式音色已创建，可用于 TTS。": "Formal voice created; ready for TTS.",

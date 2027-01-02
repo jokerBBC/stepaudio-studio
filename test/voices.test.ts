@@ -2,6 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { accountFingerprint } from "../src/core/custom-voices.js";
 import { Studio } from "../src/core/studio.js";
 import { VoiceCatalog } from "../src/core/voices.js";
 
@@ -21,11 +22,14 @@ describe("Default voice catalog", () => {
     const domestic = catalog.list("", "domestic");
     const overseas = catalog.list("", "overseas");
     expect(domestic).toHaveLength(73);
-    expect(overseas).toHaveLength(7);
+    expect(overseas).toHaveLength(15);
     expect(new Set(domestic.map((voice) => voice.id)).size).toBe(domestic.length);
     expect(domestic.find((voice) => voice.id === "vibrant-youth")?.name).toBe("Rhys");
     expect(overseas.find((voice) => voice.id === "vibrant-youth")?.name).toBe("Vibrant Youth");
-    expect(overseas.some((voice) => voice.id === "nuanxinlizi")).toBe(false);
+    for (const id of ["Alfie", "Ethan", "Matthew", "kailangqingnian", "linjiagege", "nuanxinlizi", "qingshunvsheng", "tianrunnvsheng"]) {
+      expect(overseas.some((voice) => voice.id === id)).toBe(true);
+    }
+    expect(overseas.find((voice) => voice.id === "nuanxinlizi")?.name).toBe("Warm Chestnut");
   });
 
   it("searches localized mood, scenario, and language labels", () => {
@@ -65,6 +69,8 @@ describe("Default voice catalog", () => {
       usableForTts: false,
       language: "en",
       createdAt: "2027-01-01T00:00:00.000Z",
+      region: "domestic",
+      accountFingerprint: accountFingerprint("voice-test-secret"),
     });
     expect(studio.listVoices({ query: "voice design" }).some((voice) => voice.id === "custom-designed-1")).toBe(true);
     expect(studio.listVoices({ query: "声音设计" }).some((voice) => voice.id === "custom-designed-1")).toBe(true);
@@ -77,12 +83,31 @@ describe("Default voice catalog", () => {
     });
     await studio.initialize();
     const voices = studio.listVoices();
-    expect(voices).toHaveLength(7);
+    expect(voices).toHaveLength(15);
     expect(voices.find((voice) => voice.id === "lively-girl")).toMatchObject({
       name: "Lively Girl",
       region: "overseas",
       groups: ["audiobook", "video"],
     });
+  });
+
+  it("prefers region-specific local previews while keeping shared previews as fallback", async () => {
+    const overseas = new Studio({
+      home: path.join(root, "home"),
+      env: { STEPFUN_REGION: "overseas" },
+    });
+    await overseas.initialize();
+    await overseas.previews.save("zixinnansheng", "mp3", Buffer.from("domestic"));
+    await overseas.previews.save("zixinnansheng__overseas", "mp3", Buffer.from("overseas"));
+    expect(overseas.listVoices().find((voice) => voice.id === "zixinnansheng")?.previewAvailable).toBe(true);
+    expect(path.basename((await overseas.voicePreview("zixinnansheng")).path)).toBe("zixinnansheng__overseas.mp3");
+
+    const domestic = new Studio({
+      home: path.join(root, "home"),
+      env: { STEPFUN_REGION: "domestic" },
+    });
+    await domestic.initialize();
+    expect(path.basename((await domestic.voicePreview("zixinnansheng")).path)).toBe("zixinnansheng.mp3");
   });
 
   it("fetches official previews only from the static StepFun allowlist", async () => {
@@ -202,7 +227,7 @@ describe("Default voice catalog", () => {
       fetchImpl,
     });
     await studio.initialize();
-    await expect(studio.officialVoicePreview("nuanxinlizi")).rejects.toMatchObject({ code: "ARTIFACT_NOT_FOUND" });
+    await expect(studio.officialVoicePreview("qingjuannvsheng")).rejects.toMatchObject({ code: "ARTIFACT_NOT_FOUND" });
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
@@ -214,7 +239,7 @@ describe("Default voice catalog", () => {
       fetchImpl,
     });
     await studio.initialize();
-    await expect(studio.synthesize({ text: "Hello", voice: "nuanxinlizi" }))
+    await expect(studio.synthesize({ text: "Hello", voice: "qingjuannvsheng" }))
       .rejects.toMatchObject({ code: "INVALID_INPUT" });
     expect(fetchImpl).not.toHaveBeenCalled();
   });

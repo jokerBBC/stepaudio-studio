@@ -1,16 +1,21 @@
 import { ZodError } from "zod";
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
-import { ArtifactStore, ConfigStore, CredentialStore, resolveAuth } from "./config.js";
+import { ArtifactStore, ConfigStore, CredentialStore, requireApiKey, resolveAuth } from "./config.js";
 import { StepAudioClient } from "./client.js";
 import { StudioError } from "./errors.js";
 import { VoiceCatalog } from "./voices.js";
-import { VoicePreviewStore } from "./previews.js";
+import { VoicePreviewStore, type VoicePreview } from "./previews.js";
 import { JobStore } from "./jobs.js";
 import { TranscriptStore } from "./transcripts.js";
 import { MusicClient } from "./music.js";
 import { AsrClient, type AsrOptions } from "./asr.js";
-import { CustomVoiceStore } from "./custom-voices.js";
+import {
+  accountFingerprint,
+  CustomVoiceStore,
+  recordMatchesScope,
+  type VoiceScope,
+} from "./custom-voices.js";
 import { VoiceTools } from "./voice-tools.js";
 import type { TtsWebSocketFactory } from "./tts-stream.js";
 import {
@@ -41,6 +46,7 @@ import type {
   MusicJob,
   MusicInput,
   PublicMusicJob,
+  ResolvedRegion,
   TtsInput,
   Voice,
 } from "../shared/types.js";
@@ -336,8 +342,45 @@ export class Studio {
   }
 
   async deleteCustomVoice(id: string): Promise<void> {
+    this.scopedCustomVoice(id);
     await this.customVoices.remove(id);
     await this.previews.remove(id);
+  }
+
+  hasVoicePreview(voiceId: string, region: ResolvedRegion = this.authSnapshot().region): boolean {
+    return this.previews.has(`${voiceId}__${region}`) || this.previews.has(voiceId);
+  }
+
+  async voicePreview(voiceId: string): Promise<VoicePreview> {
+    const custom = this.customVoices.find(voiceId);
+    if (custom) {
+      const scope = this.voiceScope();
+      if (!scope || !recordMatchesScope(custom, scope)) {
+        throw new StudioError("ARTIFACT_NOT_FOUND", "该音色暂无试听音频。");
+      }
+      return this.previews.get(voiceId);
+    }
+    const regionalKey = `${voiceId}__${this.authSnapshot().region}`;
+    if (this.previews.has(regionalKey)) return this.previews.get(regionalKey);
+    return this.previews.get(voiceId);
+  }
+
+  private voiceScope(): VoiceScope | undefined {
+    try {
+      const { apiKey, snapshot } = requireApiKey(this.config.get(), this.#env, this.credentials.getKey());
+      return { region: snapshot.region, accountFingerprint: accountFingerprint(apiKey) };
+    } catch {
+      return undefined;
+    }
+  }
+
+  private scopedCustomVoice(id: string) {
+    const voice = this.customVoices.find(id);
+    const scope = this.voiceScope();
+    if (!voice || !scope || !recordMatchesScope(voice, scope)) {
+      throw new StudioError("ARTIFACT_NOT_FOUND", "未找到自定义音色。");
+    }
+    return voice;
   }
 
   private toAsrOptions(dto: AsrFileDto | AsrWebDto): AsrOptions {
@@ -379,12 +422,14 @@ export class Studio {
   listVoices(input: unknown = {}): Voice[] {
     const parsed = voicesQuerySchema.safeParse(input);
     if (!parsed.success) throw this.validationError(parsed.error);
-    const builtins = this.voices.list(parsed.data.query, this.authSnapshot().region).map((voice) => ({
+    const region = this.authSnapshot().region;
+    const scope = this.voiceScope();
+    const builtins = this.voices.list(parsed.data.query, region).map((voice) => ({
       ...voice,
       usableForTts: true,
-      previewAvailable: this.previews.has(voice.id),
+      previewAvailable: this.hasVoicePreview(voice.id, region),
     }));
-    const custom = this.customVoices.list()
+    const custom = (scope ? this.customVoices.list().filter((voice) => recordMatchesScope(voice, scope)) : [])
       .filter((voice) => {
         const query = parsed.data.query?.toLocaleLowerCase();
         const sourceTags = voice.source === "designed"

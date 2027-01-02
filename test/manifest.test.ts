@@ -88,7 +88,7 @@ describe("plugin manifest and resources", () => {
     expect(catalog.voices.length).toBeGreaterThan(0);
     expect(new Set(catalog.voices.map((voice) => voice.id)).size).toBe(catalog.voices.length);
     expect(catalog.voices.every((voice) => voice.id && voice.regions.domestic.name)).toBe(true);
-    expect(catalog.voices.filter((voice) => voice.regions.overseas)).toHaveLength(7);
+    expect(catalog.voices.filter((voice) => voice.regions.overseas)).toHaveLength(15);
     for (const voice of catalog.voices) {
       for (const region of [voice.regions.domestic, voice.regions.overseas]) {
         if (!region) continue;

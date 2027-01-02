@@ -23,7 +23,7 @@ describe("Voice design and clone", () => {
       for await (const chunk of request) chunks.push(Buffer.from(chunk));
       const body = Buffer.concat(chunks);
       requests.push({ url: request.url, authorization: request.headers.authorization, body });
-      if (request.url === "/step_plan/v1/files") {
+      if (request.url === "/v1/files") {
         response.writeHead(200, { "content-type": "application/json" });
         response.end(JSON.stringify({ id: "file-voice-123", object: "file" }));
         return;
@@ -78,7 +78,7 @@ describe("Voice design and clone", () => {
     expect(result.fileId).toBe("file-voice-123");
     expect(result.voice).toMatchObject({ source: "cloned", usableForTts: false, name: "我的克隆音色" });
     expect(requests.map((request) => request.url)).toEqual([
-      "/step_plan/v1/files",
+      "/v1/files",
       "/step_plan/v1/audio/voices/preview",
     ]);
     expect(requests[0]?.body.toString("utf8")).toContain("storage");
@@ -113,6 +113,44 @@ describe("Voice design and clone", () => {
     });
     expect(voice).toMatchObject({ source: "cloned", usableForTts: true, upstreamId: "voice-upstream-123" });
     expect(requests[0]?.url).toBe("/step_plan/v1/audio/voices");
+  });
+
+  it("keeps custom voices isolated by account and region", async () => {
+    const studio = await createStudio();
+    const voice = await studio.designVoicePreview({
+      name: "国内设计音色",
+      description: "温暖女声",
+      sample_text: "你好。",
+    });
+    expect(voice).toMatchObject({ region: "domestic" });
+    expect(studio.listVoices({ query: "国内设计音色" }).some((item) => item.id === voice.id)).toBe(true);
+
+    const otherRegion = new Studio({
+      home: path.join(root, "home"),
+      env: { STEPFUN_API_KEY: "voice-host-secret", STEPFUN_REGION: "overseas" },
+    });
+    await otherRegion.initialize();
+    expect(otherRegion.listVoices({ query: "国内设计音色" }).some((item) => item.id === voice.id)).toBe(false);
+
+    const otherAccount = new Studio({
+      home: path.join(root, "home"),
+      env: { STEPFUN_API_KEY: "other-host-secret" },
+    });
+    await otherAccount.initialize();
+    expect(otherAccount.listVoices({ query: "国内设计音色" }).some((item) => item.id === voice.id)).toBe(false);
+    await expect(otherAccount.voicePreview(voice.id)).rejects.toMatchObject({ code: "ARTIFACT_NOT_FOUND" });
+    await expect(otherAccount.deleteCustomVoice(voice.id)).rejects.toMatchObject({ code: "ARTIFACT_NOT_FOUND" });
+    const requestCount = requests.length;
+    await expect(otherAccount.testCustomVoice({ voice_id: voice.id, sample_text: "你好。" }))
+      .rejects.toMatchObject({ code: "ARTIFACT_NOT_FOUND" });
+    await expect(otherAccount.cloneVoiceCreate({
+      file_id: "file-voice-123",
+      name: "跨账号克隆",
+      description: "测试",
+      preview_voice_id: voice.id,
+      confirm_create: true,
+    })).rejects.toMatchObject({ code: "ARTIFACT_NOT_FOUND" });
+    expect(requests).toHaveLength(requestCount);
   });
 
   it("rejects missing or non-clone previews before contacting upstream", async () => {
@@ -246,6 +284,29 @@ describe("Voice design and clone", () => {
         description: "测试",
       }),
     ).rejects.toMatchObject({ code: "UNSUPPORTED_MEDIA_TYPE" });
+    expect(requests).toHaveLength(0);
+  });
+
+  it("rejects clone languages outside zh and en before contacting upstream", async () => {
+    const studio = await createStudio();
+    await expect(
+      studio.cloneVoicePreviewFile({
+        file_path: path.join(root, "reference.mp3"),
+        sample_text: "试听",
+        name: "日语克隆",
+        description: "测试",
+        language: "ja",
+      }),
+    ).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    await expect(
+      studio.cloneVoiceCreate({
+        file_id: "file-voice-123",
+        name: "韩语克隆",
+        description: "测试",
+        language: "ko",
+        confirm_create: true,
+      }),
+    ).rejects.toMatchObject({ code: "INVALID_INPUT" });
     expect(requests).toHaveLength(0);
   });
 

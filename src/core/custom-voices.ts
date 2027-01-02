@@ -1,9 +1,23 @@
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 import { StudioError } from "./errors.js";
 import { atomicWriteJson, quarantineInvalidFile } from "./fs-utils.js";
-import type { CustomVoiceRecord } from "../shared/types.js";
+import type { CustomVoiceRecord, ResolvedRegion } from "../shared/types.js";
+
+export interface VoiceScope {
+  region: ResolvedRegion;
+  accountFingerprint: string;
+}
+
+export function accountFingerprint(apiKey: string): string {
+  return createHash("sha256").update(apiKey).digest("hex");
+}
+
+export function recordMatchesScope(record: CustomVoiceRecord, scope: VoiceScope): boolean {
+  return record.region === scope.region && record.accountFingerprint === scope.accountFingerprint;
+}
 
 const customVoiceSchema = z
   .object({
@@ -16,6 +30,8 @@ const customVoiceSchema = z
     usableForTts: z.boolean(),
     language: z.string().min(1).max(20),
     createdAt: z.string(),
+    region: z.enum(["domestic", "overseas"]).optional(),
+    accountFingerprint: z.string().regex(/^[a-f0-9]{64}$/).optional(),
   })
   .strict();
 
@@ -50,6 +66,11 @@ export class CustomVoiceStore {
     return structuredClone(this.#records);
   }
 
+  find(id: string): CustomVoiceRecord | undefined {
+    const record = this.#records.find((item) => item.id === id);
+    return record ? structuredClone(record) : undefined;
+  }
+
   get(id: string): CustomVoiceRecord {
     const record = this.#records.find((item) => item.id === id);
     if (!record) throw new StudioError("ARTIFACT_NOT_FOUND", "未找到自定义音色。");
@@ -60,7 +81,12 @@ export class CustomVoiceStore {
     const parsed = customVoiceSchema.safeParse(record);
     if (!parsed.success) throw new StudioError("INVALID_INPUT", "自定义音色记录无效。");
     if (record.upstreamId) {
-      const existing = this.#records.find((item) => item.upstreamId === record.upstreamId);
+      const existing = this.#records.find(
+        (item) =>
+          item.upstreamId === record.upstreamId &&
+          item.region === record.region &&
+          item.accountFingerprint === record.accountFingerprint,
+      );
       if (existing) return structuredClone(existing);
     }
     this.#records = [record, ...this.#records].slice(0, 500);

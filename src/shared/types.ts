@@ -81,6 +81,8 @@ export interface CustomVoiceRecord {
   usableForTts: boolean;
   language: string;
   createdAt: string;
+  region?: ResolvedRegion;
+  accountFingerprint?: string;
 }
 
 export interface TtsInput {

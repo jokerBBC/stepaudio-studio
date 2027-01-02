@@ -32,7 +32,7 @@ export function VoiceClonePage({ auth, onChanged }: { auth: AuthSnapshot; onChan
   const [referenceText, setReferenceText] = useState(locale === "zh"
     ? "你看我新买的这件T恤咋样？才几十块钱，感觉质量还挺好的。"
     : "What do you think of this T-shirt I just bought? It only cost a few dollars, and the quality feels pretty good.");
-  const [language, setLanguage] = useState("zh");
+  const [language, setLanguage] = useState(locale === "zh" ? "zh" : "en");
   const [name, setName] = useState(locale === "zh" ? "我的声音" : "My voice");
   const [description, setDescription] = useState("");
   const [authorized, setAuthorized] = useState(false);
@@ -227,9 +227,8 @@ export function VoiceClonePage({ auth, onChanged }: { auth: AuthSnapshot; onChan
             <select value={language} onChange={(event) => setLanguage(event.target.value)}>
               <option value="zh">🇨🇳 {t("中文")}</option>
               <option value="en">🇺🇸 English</option>
-              <option value="ja">🇯🇵 {t("日语")}</option>
-              <option value="ko">🇰🇷 {t("韩语")}</option>
             </select>
+            <small>{t("克隆音色仅支持中文和英文；其他语言请使用支持该语言的官方音色。")}</small>
           </label>
           <label className="field">
             <span>{t("请朗读")}</span>

@@ -38,6 +38,40 @@
           ],
           "sampleText": "我最近记性是真不行了，昨天想跟你说那个电影来着，就那个，主角是叫，叫什么来着，周星……哦不对不对，是沈腾，沈腾演的那个，哎呀真的是名字到嘴边了就是说不出来。",
           "previewUrl": "https://platform.stepfun.com/docs/audio/natural-chat/qingshunvsheng.wav"
+        },
+        "overseas": {
+          "name": "Light Mature Female",
+          "nameEn": "Light Mature Female",
+          "description": "适合语音助手等内容创作。",
+          "descriptionEn": "Recommended for voice assistants.",
+          "languages": [
+            "en"
+          ],
+          "tags": [
+            "clear",
+            "friendly",
+            "expressive",
+            "professional",
+            "natural"
+          ],
+          "groups": [
+            "assistant",
+            "customer-service",
+            "video",
+            "narration",
+            "conversation"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "Voice assistant",
+            "customer service",
+            "video dubbing",
+            "voice-over & news",
+            "natural conversation"
+          ],
+          "sampleText": "Welcome to StepAudio Studio. Let's create something great today."
         }
       }
     },
@@ -72,6 +106,37 @@
           ],
           "sampleText": "我跟你说，那家咖啡店，就…地铁口出来右转，啊不对，左转。他那手冲真好喝。",
           "previewUrl": "https://platform.stepfun.com/docs/audio/natural-chat/tianrunnvsheng.wav"
+        },
+        "overseas": {
+          "name": "Sweet Female",
+          "nameEn": "Sweet Female",
+          "description": "适合语音助手等内容创作。",
+          "descriptionEn": "Recommended for voice assistants.",
+          "languages": [
+            "en"
+          ],
+          "tags": [
+            "clear",
+            "friendly",
+            "expressive",
+            "natural"
+          ],
+          "groups": [
+            "assistant",
+            "customer-service",
+            "video",
+            "conversation"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "Voice assistant",
+            "customer service",
+            "video dubbing",
+            "natural conversation"
+          ],
+          "sampleText": "Welcome to StepAudio Studio. Let's create something great today."
         }
       }
     },
@@ -143,6 +208,40 @@
             "语音助手、客服与业务办理、视频配音、口播（解说、新闻）、自然对话"
           ],
           "sampleText": "欢迎来到 StepAudio 工作台，希望今天创作顺利。"
+        },
+        "overseas": {
+          "name": "Warm Chestnut",
+          "nameEn": "Warm Chestnut",
+          "description": "适合语音助手等内容创作。",
+          "descriptionEn": "Recommended for voice assistants.",
+          "languages": [
+            "en"
+          ],
+          "tags": [
+            "clear",
+            "friendly",
+            "expressive",
+            "professional",
+            "natural"
+          ],
+          "groups": [
+            "assistant",
+            "customer-service",
+            "video",
+            "narration",
+            "conversation"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "Voice assistant",
+            "customer service",
+            "video dubbing",
+            "voice-over & news",
+            "natural conversation"
+          ],
+          "sampleText": "Welcome to StepAudio Studio. Let's create something great today."
         }
       }
     },
@@ -243,8 +342,7 @@
             "education",
             "emotional companionship"
           ],
-          "sampleText": "Welcome to StepAudio Studio. Let's create something great today.",
-          "previewUrl": "https://static-openapi.stepfun.com/static/platform-docs/resource/1764232963968_2lpzrh.wav"
+          "sampleText": "Welcome to StepAudio Studio. Let's create something great today."
         }
       }
     },
@@ -307,8 +405,7 @@
             "education",
             "marketing"
           ],
-          "sampleText": "Welcome to StepAudio Studio. Let's create something great today.",
-          "previewUrl": "https://static-openapi.stepfun.com/static/platform-docs/resource/1764227859773_6r0lga.wav"
+          "sampleText": "Welcome to StepAudio Studio. Let's create something great today."
         }
       }
     },
@@ -344,6 +441,40 @@
             "语音助手、客服与业务办理、视频配音、口播（解说、新闻）、自然对话"
           ],
           "sampleText": "欢迎来到 StepAudio 工作台，希望今天创作顺利。"
+        },
+        "overseas": {
+          "name": "Cheerful Young Man",
+          "nameEn": "Cheerful Young Man",
+          "description": "适合语音助手等内容创作。",
+          "descriptionEn": "Recommended for voice assistants.",
+          "languages": [
+            "en"
+          ],
+          "tags": [
+            "clear",
+            "friendly",
+            "expressive",
+            "professional",
+            "natural"
+          ],
+          "groups": [
+            "assistant",
+            "customer-service",
+            "video",
+            "narration",
+            "conversation"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "Voice assistant",
+            "customer service",
+            "video dubbing",
+            "voice-over & news",
+            "natural conversation"
+          ],
+          "sampleText": "Welcome to StepAudio Studio. Let's create something great today."
         }
       }
     },
@@ -379,6 +510,40 @@
             "语音助手、客服与业务办理、视频配音、口播（解说、新闻）、自然对话"
           ],
           "sampleText": "欢迎来到 StepAudio 工作台，希望今天创作顺利。"
+        },
+        "overseas": {
+          "name": "Boy Next Door",
+          "nameEn": "Boy Next Door",
+          "description": "适合语音助手等内容创作。",
+          "descriptionEn": "Recommended for voice assistants.",
+          "languages": [
+            "en"
+          ],
+          "tags": [
+            "clear",
+            "friendly",
+            "expressive",
+            "professional",
+            "natural"
+          ],
+          "groups": [
+            "assistant",
+            "customer-service",
+            "video",
+            "narration",
+            "conversation"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "Voice assistant",
+            "customer service",
+            "video dubbing",
+            "voice-over & news",
+            "natural conversation"
+          ],
+          "sampleText": "Welcome to StepAudio Studio. Let's create something great today."
         }
       }
     },
@@ -2032,7 +2197,7 @@
             "Audiobook",
             "video dubbing"
           ],
-          "sampleText": "Welcome to StepAudio Studio. Let's create something great today.",
+          "sampleText": "Every street, every face, every passing moment tells a story, if you are willing to look a little closer.",
           "previewUrl": "https://static-openapi.stepfun.ai/static/platform-docs/resource/vibrant-youth_Every.mp3"
         }
       }
@@ -2087,7 +2252,7 @@
             "Audiobook",
             "video dubbing"
           ],
-          "sampleText": "Welcome to StepAudio Studio. Let's create something great today.",
+          "sampleText": "In the quiet moments before dawn, she realized that some journeys don't begin with excitement, but with a calm decision to finally move forward.",
           "previewUrl": "https://static-openapi.stepfun.ai/static/platform-docs/resource/lively-girl_In.mp3"
         }
       }
@@ -2142,7 +2307,7 @@
             "Emotional companionship",
             "audiobook"
           ],
-          "sampleText": "Welcome to StepAudio Studio. Let's create something great today.",
+          "sampleText": "The weather is perfect today. How about we go for a walk later, just you and me?",
           "previewUrl": "https://static-openapi.stepfun.ai/static/platform-docs/resource/Soft-spoken-Gentleman-1.wav"
         }
       }
@@ -2195,7 +2360,7 @@
             "Audiobook",
             "video dubbing"
           ],
-          "sampleText": "Welcome to StepAudio Studio. Let's create something great today.",
+          "sampleText": "War is not about who is right. It is about who is left. We hold the line.",
           "previewUrl": "https://static-openapi.stepfun.ai/static/platform-docs/resource/Magnetic-voiced-Male-1.wav"
         }
       }
@@ -2316,6 +2481,33 @@
             "有声书、视频配音、口播（解说、新闻）"
           ],
           "sampleText": "Welcome to StepAudio Studio. Let's create something great today."
+        },
+        "overseas": {
+          "name": "Ethan",
+          "nameEn": "Ethan",
+          "description": "适合有声书等内容创作。",
+          "descriptionEn": "Recommended for audiobooks.",
+          "languages": [
+            "en"
+          ],
+          "tags": [
+            "expressive",
+            "professional"
+          ],
+          "groups": [
+            "audiobook",
+            "video",
+            "narration"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "Audiobook",
+            "video dubbing",
+            "voice-over & news"
+          ],
+          "sampleText": "Welcome to StepAudio Studio. Let's create something great today."
         }
       }
     },
@@ -2432,6 +2624,31 @@
             "纪录片配音、有声书"
           ],
           "sampleText": "Welcome to StepAudio Studio. Let's create something great today."
+        },
+        "overseas": {
+          "name": "Matthew",
+          "nameEn": "Matthew",
+          "description": "适合有声书等内容创作。",
+          "descriptionEn": "Recommended for audiobooks.",
+          "languages": [
+            "en"
+          ],
+          "tags": [
+            "expressive",
+            "calm"
+          ],
+          "groups": [
+            "audiobook",
+            "documentary"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "Documentary voice-over",
+            "audiobook"
+          ],
+          "sampleText": "Welcome to StepAudio Studio. Let's create something great today."
         }
       }
     },
@@ -2492,6 +2709,34 @@
           ],
           "officialScenarios": [
             "语音助手、有声书、口播（解说、新闻）"
+          ],
+          "sampleText": "Welcome to StepAudio Studio. Let's create something great today."
+        },
+        "overseas": {
+          "name": "Alfie",
+          "nameEn": "Alfie",
+          "description": "适合语音助手等内容创作。",
+          "descriptionEn": "Recommended for voice assistants.",
+          "languages": [
+            "en"
+          ],
+          "tags": [
+            "clear",
+            "expressive",
+            "professional"
+          ],
+          "groups": [
+            "assistant",
+            "audiobook",
+            "narration"
+          ],
+          "models": [
+            "stepaudio-3-tts"
+          ],
+          "officialScenarios": [
+            "Voice assistant",
+            "audiobook",
+            "voice-over & news"
           ],
           "sampleText": "Welcome to StepAudio Studio. Let's create something great today."
         }

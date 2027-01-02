@@ -186,7 +186,7 @@ export function createWorkbenchApp(options: {
 
   app.get("/api/voices/:id/preview", async (request, reply) => {
     const { id } = request.params as { id: string };
-    const preview = await options.studio.previews.get(id);
+    const preview = await options.studio.voicePreview(id);
     const info = await stat(preview.path);
     let range: Range | undefined;
     try {
